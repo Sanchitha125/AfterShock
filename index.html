@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#071525" />
+  <title>AFTERSHOCK — Build Smart. Survive the Unthinkable.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div id="app">
+    <section id="intro" class="screen intro-screen">
+      <div class="intro-grid"></div><div class="intro-glow"></div>
+      <div class="intro-copy">
+        <div class="eyebrow"><span class="pulse-dot"></span> A CITY RESILIENCE SIMULATOR</div>
+        <div class="wordmark">AFTER<span>SHOCK</span><sup>®</sup></div>
+        <h1>Build smart.<br><em>Survive the unthinkable.</em></h1>
+        <p>Every road is a decision. Every pipe is a lifeline.<br>When the world changes, will your city stand?</p>
+        <button id="enter-game" class="primary-btn">ENTER THE SIMULATION <span>↗</span></button>
+        <div class="intro-foot"><span>GAME FOR GOOD 2026</span><span>PS01 · REBUILD INDIA</span><span>POWERED BY YOUR INTEL PC</span></div>
+      </div>
+      <div class="intro-art"><canvas id="intro-canvas"></canvas><div class="art-tag tag-a">01 / PLAN</div><div class="art-tag tag-b">02 / PREPARE</div><div class="art-tag tag-c">03 / ENDURE</div></div>
+      <div class="intro-vertical">CLIMATE RESILIENCE IS BUILT, NOT WISHED FOR</div>
+    </section>
+
+    <section id="login" class="screen login-screen hidden">
+      <div class="login-card">
+        <div class="mini-mark">AFTER<span>SHOCK</span></div>
+        <div class="eyebrow">NEW COMMANDER DETECTED</div>
+        <h2>Your city.<br><em>Your legacy.</em></h2>
+        <p>Choose a name for your city command profile. The coast is waiting.</p>
+        <label for="player-name">COMMANDER NAME</label>
+        <input id="player-name" maxlength="20" placeholder="e.g. Aarya" autocomplete="off" />
+        <label for="city-name">CITY NAME</label>
+        <input id="city-name" maxlength="22" placeholder="e.g. Solara Bay" autocomplete="off" />
+        <button id="start-city" class="primary-btn full">FOUND YOUR CITY <span>→</span></button>
+        <div class="login-note">LOCAL SAVE · NO ACCOUNT REQUIRED</div>
+      </div>
+      <div class="login-side"><div class="side-number">01<span> / 04</span></div><h3>THE FUTURE<br>IS NOT <em>SET.</em></h3><p>Shape the land. Connect the lifelines. Make choices that matter.</p><div class="side-lines"><span></span><span></span><span></span></div></div>
+    </section>
+
+    <section id="game" class="screen game-screen hidden">
+      <header class="topbar">
+        <div class="brand-small">AFTER<span>SHOCK</span><small>COMMAND CENTER</small></div>
+        <div class="city-title"><span class="live-dot"></span><div><b id="hud-city">SOLARA BAY</b><small id="hud-commander">COMMANDER</small></div></div>
+        <div class="top-stats"><div><small>TREASURY</small><b id="money">₹ 12,000</b></div><div><small>POPULATION</small><b id="population">120</b></div><div><small>DAY</small><b id="day">01</b></div></div>
+        <button id="save-btn" class="icon-btn" title="Save city">▣</button><button id="menu-btn" class="icon-btn" title="Main menu">☰</button>
+      </header>
+      <main class="game-layout">
+        <aside class="left-panel">
+          <div class="panel-head"><span>BUILD MODE</span><span class="key-hint">CLICK A TILE</span></div>
+          <div class="tool-tabs"><button class="tab active" data-tab="city">CITY</button><button class="tab" data-tab="infra">INFRA</button><button class="tab" data-tab="defence">DEFENCE</button></div>
+          <div id="tool-list" class="tool-list"></div>
+          <div class="panel-divider"></div>
+          <div class="panel-head"><span>WATER NETWORK</span><span class="status-pill" id="water-status">OFFLINE</span></div>
+          <p class="panel-desc">Connect the source to your elevated tank to unlock reliable water supply.</p>
+          <button id="pipe-puzzle" class="secondary-btn">◇ SOLVE PIPE PUZZLE <span>↗</span></button>
+          <div class="panel-divider"></div>
+          <div class="panel-head"><span>QUICK ACTIONS</span></div>
+          <button id="next-day" class="action-row">⏩ <span>Advance 30 days</span><b>→</b></button>
+          <button id="ai-report" class="action-row">✦ <span>Ask resilience AI</span><b>→</b></button>
+          <div class="panel-tip"><b>FIELD NOTE</b><p id="field-tip">Parks absorb rainwater. Leave room for green spaces near low-lying areas.</p></div>
+        </aside>
+
+        <section class="world-wrap">
+          <div class="world-toolbar"><div class="world-location"><span>⌖</span> COASTAL DISTRICT <i>·</i> ZONE 07</div><div class="world-controls"><button id="zoom-out">−</button><button id="zoom-in">+</button><button id="reset-view">⌖</button></div></div>
+          <div id="world" class="world"><canvas id="game-canvas"></canvas><div class="world-vignette"></div><div class="selection-hint" id="selection-hint">SELECT A STRUCTURE, THEN CLICK AN EMPTY TILE</div><div class="world-coords">X <span id="coord-x">—</span> / Y <span id="coord-y">—</span></div><div class="event-banner hidden" id="event-banner"></div></div>
+          <div class="world-footer"><div><span class="legend-dot safe"></span> BUILDABLE LAND <span class="legend-dot sea"></span> WATER <span class="legend-dot built"></span> DEVELOPED</div><div id="weather-label">☀ CLEAR SKIES · 28°C</div></div>
+        </section>
+
+        <aside class="right-panel">
+          <div class="panel-head"><span>CITY VITALS</span><span class="live-tag">LIVE</span></div>
+          <div class="resilience-score"><div><small>RESILIENCE INDEX</small><strong id="resilience">24</strong><span>/ 100</span></div><div class="score-ring" id="score-ring"><span>✦</span></div></div>
+          <div class="metric"><div><span>⚡ POWER COVERAGE</span><b id="power-value">12%</b></div><div class="bar"><i id="power-bar" style="width:12%"></i></div></div>
+          <div class="metric"><div><span>💧 WATER SECURITY</span><b id="water-value">8%</b></div><div class="bar blue"><i id="water-bar" style="width:8%"></i></div></div>
+          <div class="metric"><div><span>🌿 GREEN COVER</span><b id="green-value">0%</b></div><div class="bar green"><i id="green-bar" style="width:0%"></i></div></div>
+          <div class="metric"><div><span>🏥 HEALTH ACCESS</span><b id="health-value">0%</b></div><div class="bar pink"><i id="health-bar" style="width:0%"></i></div></div>
+          <div class="panel-divider"></div>
+          <div class="panel-head"><span>DISASTER LAB</span><span class="danger-tag">TEST YOUR CITY</span></div>
+          <div class="disaster-grid"><button data-disaster="rain" class="disaster-btn"><span>🌧️</span><b>MONSOON</b><small>HEAVY RAIN</small></button><button data-disaster="quake" class="disaster-btn"><span>〰️</span><b>EARTHQUAKE</b><small>GROUND SHIFT</small></button><button data-disaster="tsunami" class="disaster-btn"><span>🌊</span><b>TSUNAMI</b><small>COASTAL SURGE</small></button></div>
+          <div class="ai-card"><div class="ai-title"><span class="ai-spark">✦</span><b>RESILIENCE AI</b><span class="ai-local">ON-DEVICE</span></div><p id="ai-message">I'm mapping your city. Build essential services and I'll identify your biggest risk.</p><button id="ai-more">VIEW AI INSIGHT →</button></div>
+        </aside>
+      </main>
+      <footer class="bottom-hud"><div class="hud-left"><span class="hud-dot"></span> SIMULATION ACTIVE <span class="hud-sep">|</span><span id="selected-label">TOOL: NONE</span></div><div class="perf-hud"><span>FPS <b id="fps">—</b></span><span>RENDERER <b id="renderer">WEBGL</b></span><span>AI <b id="ai-hardware">LOCAL CPU</b></span><span>DEVICE <b id="device-label">DETECTING</b></span></div></footer>
+    </section>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast" class="toast"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
