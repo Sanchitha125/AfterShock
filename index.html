@@ -45,8 +45,8 @@
       <header class="topbar">
         <div class="brand-small">AFTER<span>SHOCK</span><small>COMMAND CENTER</small></div>
         <div class="city-title"><span class="live-dot"></span><div><b id="hud-city">SOLARA BAY</b><small id="hud-commander">COMMANDER</small></div></div>
-        <div class="top-stats"><div><small>TREASURY</small><b id="money">₹ 12,000</b></div><div><small>POPULATION</small><b id="population">120</b></div><div><small>DAY</small><b id="day">01</b></div><div class="campaign-clock"><small>CAMPAIGN LEFT</small><b id="campaign-clock">10:00</b></div></div>
-        <button id="save-btn" class="icon-btn" title="Save city">▣</button><button id="menu-btn" class="icon-btn" title="Main menu">☰</button>
+        <div class="top-stats"><div><small>TREASURY</small><b id="money">₹ 12,000</b></div><div><small>CITY VALUE</small><b id="city-value">0</b></div><div><small>POPULATION</small><b id="population">0</b></div><div><small>DAY</small><b id="day">01</b></div><div class="game-clock-box"><small id="time-phase">MORNING</small><b id="game-clock">08:00</b></div><div class="campaign-clock"><small>CAMPAIGN LEFT</small><b id="campaign-clock">10:00</b></div></div>
+        <button id="mute-btn" class="icon-btn" title="Toggle sound effects">🔊</button><button id="save-btn" class="icon-btn" title="Save city">▣</button><button id="menu-btn" class="icon-btn" title="Main menu">☰</button>
       </header>
       <div id="campaign-warning" class="campaign-warning hidden" role="status">ONE MINUTE LEFT · FINISH YOUR CITY</div>
       <main class="game-layout">
@@ -66,9 +66,9 @@
         </aside>
 
         <section class="world-wrap">
-          <div class="world-toolbar"><div class="world-location"><span>⌖</span> COASTAL DISTRICT <i>·</i> ZONE 07</div><div class="world-controls"><button id="zoom-out">−</button><button id="zoom-in">+</button><button id="reset-view">⌖</button><button id="rotate-building" title="Rotate selected building">↻</button></div></div>
-          <div id="world" class="world"><canvas id="game-canvas"></canvas><div class="world-vignette"></div><div class="selection-hint" id="selection-hint">WASD / ARROW KEYS TO MOVE · RIGHT-DRAG TO PAN · SELECT, THEN BUILD</div><div class="world-coords">X <span id="coord-x">—</span> / Y <span id="coord-y">—</span></div><div class="event-banner hidden" id="event-banner"></div></div>
-          <div class="world-footer"><div><span class="legend-dot safe"></span> BUILDABLE LAND <span class="legend-dot sea"></span> WATER <span class="legend-dot built"></span> DEVELOPED</div><div id="weather-label">☀ CLEAR SKIES · 28°C</div></div>
+          <div class="world-toolbar"><div class="world-location"><span>⌖</span> COASTAL DISTRICT <i>·</i> ZONE 07</div><div class="mode-bar"><div class="mode-switch" role="group" aria-label="Game mode"><button id="mode-view" class="mode-btn" title="View mode: move around and inspect">👁 VIEW</button><button id="mode-edit" class="mode-btn active" title="Edit mode: add, move, level, or remove">✎ EDIT</button></div><div id="edit-actions" class="edit-actions" role="group" aria-label="Edit action"><button id="action-add" class="edit-btn active" title="Add selected structure">+ ADD</button><button id="action-level" class="edit-btn" title="Level uneven terrain before building (₹40/tile)">⛰ LEVEL</button><button id="action-move" class="edit-btn" title="Move a placed structure within owned land">⇄ MOVE</button><button id="action-remove" class="edit-btn danger" title="Remove a placed structure with full refund">✕ REMOVE</button></div></div><div class="world-controls"><button id="zoom-out">−</button><button id="zoom-in">+</button><button id="reset-view">⌖</button><button id="rotate-building" title="Rotate selected building">↻</button></div></div>
+          <div id="world" class="world"><canvas id="game-canvas"></canvas><div class="world-vignette"></div><div class="selection-hint" id="selection-hint">WASD / ARROWS TO PAN · LEVEL UNEVEN GROUND BEFORE BUILDING</div><div class="world-coords">X <span id="coord-x">—</span> / Y <span id="coord-y">—</span></div><div class="event-banner hidden" id="event-banner"></div></div>
+          <div class="world-footer"><div><span class="legend-dot safe"></span> LEVELED PAD <span class="legend-dot uneven"></span> UNEVEN LAND <span class="legend-dot road"></span> ENTRY HIGHWAY <span class="legend-dot locked"></span> BEHIND ROAD</div><div id="weather-label">☀ CLEAR SKIES · 28°C</div></div>
         </section>
 
         <aside class="right-panel">
@@ -78,6 +78,7 @@
           <div class="metric"><div><span>💧 WATER SECURITY</span><b id="water-value">8%</b></div><div class="bar blue"><i id="water-bar" style="width:8%"></i></div></div>
           <div class="metric"><div><span>🌿 GREEN COVER</span><b id="green-value">0%</b></div><div class="bar green"><i id="green-bar" style="width:0%"></i></div></div>
           <div class="metric"><div><span>🏥 HEALTH ACCESS</span><b id="health-value">0%</b></div><div class="bar pink"><i id="health-bar" style="width:0%"></i></div></div>
+          <div class="metric"><div><span>🚦 TRAFFIC FLOW</span><b id="traffic-value">100%</b></div><div class="bar traffic"><i id="traffic-bar" style="width:100%"></i></div></div>
           <div class="panel-divider"></div>
           <div class="panel-head"><span>DISASTER LAB</span><span class="danger-tag">TEST YOUR CITY</span></div>
           <div class="disaster-grid"><button data-disaster="rain" class="disaster-btn"><span>🌧️</span><b>MONSOON</b><small>HEAVY RAIN</small></button><button data-disaster="quake" class="disaster-btn"><span>〰️</span><b>EARTHQUAKE</b><small>GROUND SHIFT</small></button><button data-disaster="tsunami" class="disaster-btn"><span>🌊</span><b>TSUNAMI</b><small>COASTAL SURGE</small></button></div>
