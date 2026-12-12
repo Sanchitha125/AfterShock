@@ -65,8 +65,8 @@
         </aside>
 
         <section class="world-wrap">
-          <div class="world-toolbar"><div class="world-location"><span>⌖</span> COASTAL DISTRICT <i>·</i> ZONE 07</div><div class="world-controls"><button id="zoom-out">−</button><button id="zoom-in">+</button><button id="reset-view">⌖</button></div></div>
-          <div id="world" class="world"><canvas id="game-canvas"></canvas><div class="world-vignette"></div><div class="selection-hint" id="selection-hint">SELECT A STRUCTURE, THEN CLICK AN EMPTY TILE</div><div class="world-coords">X <span id="coord-x">—</span> / Y <span id="coord-y">—</span></div><div class="event-banner hidden" id="event-banner"></div></div>
+          <div class="world-toolbar"><div class="world-location"><span>⌖</span> COASTAL DISTRICT <i>·</i> ZONE 07</div><div class="world-controls"><button id="zoom-out">−</button><button id="zoom-in">+</button><button id="reset-view">⌖</button><button id="rotate-building" title="Rotate selected building">↻</button></div></div>
+          <div id="world" class="world"><canvas id="game-canvas"></canvas><div class="world-vignette"></div><div class="selection-hint" id="selection-hint">WASD / ARROW KEYS TO MOVE · RIGHT-DRAG TO PAN · SELECT, THEN BUILD</div><div class="world-coords">X <span id="coord-x">—</span> / Y <span id="coord-y">—</span></div><div class="event-banner hidden" id="event-banner"></div></div>
           <div class="world-footer"><div><span class="legend-dot safe"></span> BUILDABLE LAND <span class="legend-dot sea"></span> WATER <span class="legend-dot built"></span> DEVELOPED</div><div id="weather-label">☀ CLEAR SKIES · 28°C</div></div>
         </section>
 
@@ -89,6 +89,6 @@
 
   <div id="modal-root"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/game.js"></script>
 </body>
 </html>
