@@ -45,13 +45,14 @@
       <header class="topbar">
         <div class="brand-small">AFTER<span>SHOCK</span><small>COMMAND CENTER</small></div>
         <div class="city-title"><span class="live-dot"></span><div><b id="hud-city">SOLARA BAY</b><small id="hud-commander">COMMANDER</small></div></div>
-        <div class="top-stats"><div><small>TREASURY</small><b id="money">₹ 12,000</b></div><div><small>POPULATION</small><b id="population">120</b></div><div><small>DAY</small><b id="day">01</b></div><div class="game-clock"><small>LOCAL TIME</small><b id="game-clock">08:00</b></div></div>
+        <div class="top-stats"><div><small>TREASURY</small><b id="money">₹ 12,000</b></div><div><small>POPULATION</small><b id="population">120</b></div><div><small>DAY</small><b id="day">01</b></div><div class="campaign-clock"><small>CAMPAIGN LEFT</small><b id="campaign-clock">10:00</b></div></div>
         <button id="save-btn" class="icon-btn" title="Save city">▣</button><button id="menu-btn" class="icon-btn" title="Main menu">☰</button>
       </header>
+      <div id="campaign-warning" class="campaign-warning hidden" role="status">ONE MINUTE LEFT · FINISH YOUR CITY</div>
       <main class="game-layout">
         <aside class="left-panel">
           <div class="panel-head"><span>BUILD MODE</span><span class="key-hint">CLICK A TILE</span></div>
-          <div class="tool-tabs"><button class="tab active" data-tab="city">CITY</button><button class="tab" data-tab="infra">INFRA</button><button class="tab" data-tab="defence">DEFENCE</button></div>
+          <div class="tool-tabs"><button class="tab active" data-tab="city">CITY</button><button class="tab" data-tab="infra">INFRA</button><button class="tab" data-tab="defence">DEFENCE</button><button class="tab" data-tab="models">3D MODELS</button></div>
           <div id="tool-list" class="tool-list"></div>
           <div class="panel-divider"></div>
           <div class="panel-head"><span>WATER NETWORK</span><span class="status-pill" id="water-status">OFFLINE</span></div>

@@ -1,0 +1,938 @@
+﻿[
+    {
+        "id":  "430f9d1d-b7fa-43fb-9e03-ecc4a97b2cdb",
+        "name":  "Brick Apartment Building",
+        "category":  "root",
+        "path":  "/models/catalog/brick-apartment-building.glb"
+    },
+    {
+        "id":  "34d73a3e-98b0-4e0b-86f5-5de1aeb1e85c",
+        "name":  "Brick Fire Station",
+        "category":  "root",
+        "path":  "/models/catalog/brick-fire-station.glb"
+    },
+    {
+        "id":  "a0bdd2ea-ddd9-4346-80f6-e3a7db5822bb",
+        "name":  "Civic Town Hall",
+        "category":  "root",
+        "path":  "/models/catalog/civic-town-hall.glb"
+    },
+    {
+        "id":  "35aa3cec-4e55-47f5-ac03-2cee58175c44",
+        "name":  "Low Poly City Bus",
+        "category":  "root",
+        "path":  "/models/catalog/low-poly-city-bus.glb"
+    },
+    {
+        "id":  "128fc1ce-4006-46c6-be96-ab7228f174c4",
+        "name":  "Low Poly Hospital",
+        "category":  "root",
+        "path":  "/models/catalog/low-poly-hospital.glb"
+    },
+    {
+        "id":  "031cdcc1-5464-4494-87d2-f56608d81049",
+        "name":  "Modern Flat Roof Villa",
+        "category":  "root",
+        "path":  "/models/catalog/modern-flat-roof-villa.glb"
+    },
+    {
+        "id":  "46beaa75-a1e3-445f-8a7c-47fa156ab9d4",
+        "name":  "Suburban Family House",
+        "category":  "root",
+        "path":  "/models/catalog/suburban-family-house.glb"
+    },
+    {
+        "id":  "27c1f522-07c8-43c6-837b-b9478d369822",
+        "name":  "Town Roundabout Island",
+        "category":  "root",
+        "path":  "/models/catalog/town-roundabout-island.glb"
+    },
+    {
+        "id":  "c5f0c9a9-9111-478f-89df-9464cc31cb19",
+        "name":  "Backyard Bbq Patio",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/backyard-bbq-patio.glb"
+    },
+    {
+        "id":  "8f6b9fad-1050-44f4-b456-1f979dbcf442",
+        "name":  "Backyard Fire Pit Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/backyard-fire-pit-set.glb"
+    },
+    {
+        "id":  "8a369d39-0d22-479f-a535-623d5e24ba42",
+        "name":  "Backyard Hot Tub",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/backyard-hot-tub.glb"
+    },
+    {
+        "id":  "8595d5eb-ab76-48e5-a733-02fc27ec2ecc",
+        "name":  "Backyard Pool House",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/backyard-pool-house.glb"
+    },
+    {
+        "id":  "14b8b8ca-5c99-4c6e-b218-25df6589685e",
+        "name":  "Backyard Summer Play Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/backyard-summer-play-set.glb"
+    },
+    {
+        "id":  "a05e1c9b-d091-4f61-a0f6-53c479af0a8c",
+        "name":  "Cosy Art Studio Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-art-studio-set.glb"
+    },
+    {
+        "id":  "59307e08-f867-499a-97f1-794a462adc1f",
+        "name":  "Cosy Attic Storage Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-attic-storage-set.glb"
+    },
+    {
+        "id":  "8608f535-4b13-47a5-9fce-4a579e58eb2f",
+        "name":  "Cosy Bedroom Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-bedroom-set.glb"
+    },
+    {
+        "id":  "3e6a5855-82ed-4ed2-8ed2-864c6349dbea",
+        "name":  "Cosy Breakfast Nook",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-breakfast-nook.glb"
+    },
+    {
+        "id":  "1fc2d461-a894-4aa0-be50-7f7a79ba7931",
+        "name":  "Cosy Coffee Bar Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-coffee-bar-set.glb"
+    },
+    {
+        "id":  "1e2f4459-e8a6-4d4a-8f22-131648e194b2",
+        "name":  "Cosy Dining Room Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-dining-room-set.glb"
+    },
+    {
+        "id":  "37885374-5075-432e-add5-369f01c7444b",
+        "name":  "Cosy Entryway Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-entryway-set.glb"
+    },
+    {
+        "id":  "8457fc34-2a06-4cea-a66e-782e93288f32",
+        "name":  "Cosy Game Room Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-game-room-set.glb"
+    },
+    {
+        "id":  "b0f9579c-d3f6-494c-89c1-861091f1ae38",
+        "name":  "Cosy Garage Workshop",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-garage-workshop.glb"
+    },
+    {
+        "id":  "f1163181-45c0-4ea7-a42b-92b52f48f133",
+        "name":  "Cosy Home Gym Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-home-gym-set.glb"
+    },
+    {
+        "id":  "f587119c-dd0c-4ee5-89d4-4d92aa3c0faf",
+        "name":  "Cosy Home Theatre",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-home-theatre.glb"
+    },
+    {
+        "id":  "17967e88-01cb-4051-92c8-5933941eaf64",
+        "name":  "Cosy Laundry Room",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-laundry-room.glb"
+    },
+    {
+        "id":  "c3660e39-79d6-4ffe-b3ec-460fb2a48d6b",
+        "name":  "Cosy Living Room Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-living-room-set.glb"
+    },
+    {
+        "id":  "9840226a-7fd8-4a53-a084-50019253d552",
+        "name":  "Cosy Loft Lounge",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-loft-lounge.glb"
+    },
+    {
+        "id":  "948238f8-8634-424e-80be-36e4f1d0cd38",
+        "name":  "Cosy Music Room",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-music-room.glb"
+    },
+    {
+        "id":  "bff49b4a-dadb-483e-98e8-63967876ea08",
+        "name":  "Cosy Reading Room",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-reading-room.glb"
+    },
+    {
+        "id":  "f1ddd5b5-9e74-435d-a393-eca2bbcf66b8",
+        "name":  "Cosy Sunroom Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cosy-sunroom-set.glb"
+    },
+    {
+        "id":  "6540a2d8-39b2-468d-9076-7c0de8335896",
+        "name":  "Cozy Front Porch Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cozy-front-porch-set.glb"
+    },
+    {
+        "id":  "b909fb2f-6ec0-42e7-bd29-25edb55cb399",
+        "name":  "Cozy Garden Patio Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cozy-garden-patio-set.glb"
+    },
+    {
+        "id":  "c3fdfc36-1355-4c57-8a7a-5b98862b4016",
+        "name":  "Cozy Starter House",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/cozy-starter-house.glb"
+    },
+    {
+        "id":  "5a2547ba-b4bc-432d-8c05-b5f3d1be1e50",
+        "name":  "Detached Garage",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/detached-garage.glb"
+    },
+    {
+        "id":  "b75169ec-6420-41fb-8135-fe6bb293f291",
+        "name":  "Doghouse Yard Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/doghouse-yard-set.glb"
+    },
+    {
+        "id":  "b8691d16-1863-484c-baab-62ab93209ad4",
+        "name":  "Garden Tool Shed",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/garden-tool-shed.glb"
+    },
+    {
+        "id":  "ab49df74-b8c4-44e2-8256-4546d5c0bcaf",
+        "name":  "Grand White Mansion",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/grand-white-mansion.glb"
+    },
+    {
+        "id":  "8c0b0d1c-2cee-49f9-8dca-7ac00983eea1",
+        "name":  "Kids Race Car Bedroom",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/kids-race-car-bedroom.glb"
+    },
+    {
+        "id":  "45d66de7-b5dc-40a9-a2df-25ef9ce30e1e",
+        "name":  "Low Poly Bathroom Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/low-poly-bathroom-set.glb"
+    },
+    {
+        "id":  "e474d58d-18f8-406e-ad40-f74d5911f073",
+        "name":  "Low Poly Sun Lounge Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/low-poly-sun-lounge-set.glb"
+    },
+    {
+        "id":  "65b3f2dd-d89a-4ce1-b224-dc957157d6cb",
+        "name":  "Modern Flat Roof Villa",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/modern-flat-roof-villa.glb"
+    },
+    {
+        "id":  "42a0712e-4123-472a-939a-7c95d91ab422",
+        "name":  "Modern Grey Townhome",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/modern-grey-townhome.glb"
+    },
+    {
+        "id":  "d8e8c29b-60ae-47b5-b320-213d3b25dca1",
+        "name":  "Modern Kitchen Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/modern-kitchen-set.glb"
+    },
+    {
+        "id":  "ef81ed8b-1be6-4f9f-888d-6cb615c4b53a",
+        "name":  "Office Desk Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/office-desk-set.glb"
+    },
+    {
+        "id":  "61e3cf76-7dbd-4049-b175-d3bb08e68aa0",
+        "name":  "Pastel Nursery Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/pastel-nursery-set.glb"
+    },
+    {
+        "id":  "1efe064e-ec13-47ab-9f1d-9312d888858c",
+        "name":  "Pastel Walk In Closet",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/pastel-walk-in-closet.glb"
+    },
+    {
+        "id":  "e32cc6aa-6b09-4f7f-a03c-df2ae9f0e32b",
+        "name":  "Ranch Bungalow",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/ranch-bungalow.glb"
+    },
+    {
+        "id":  "8768063d-2bf5-4f6f-b58a-dc2a2c920ddc",
+        "name":  "Sage And Coral Duplex",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/sage-and-coral-duplex.glb"
+    },
+    {
+        "id":  "0c8eac78-6541-4350-8fdb-5beaa323e2e9",
+        "name":  "Spa Bathroom Set",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/spa-bathroom-set.glb"
+    },
+    {
+        "id":  "db08ae0f-dc0b-4c0a-b072-74e39af82749",
+        "name":  "Stilt Beach House",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/stilt-beach-house.glb"
+    },
+    {
+        "id":  "81118538-83e1-49b2-a7a8-482765323768",
+        "name":  "Suburban Family House",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/suburban-family-house.glb"
+    },
+    {
+        "id":  "4489334b-c85c-482c-9630-e35cc71e4409",
+        "name":  "Teen Gaming Bedroom",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/teen-gaming-bedroom.glb"
+    },
+    {
+        "id":  "df11d396-f242-4158-a603-f7d2227082d1",
+        "name":  "Tiny House On Wheels",
+        "category":  "houses",
+        "path":  "/models/catalog/houses/houses/tiny-house-on-wheels.glb"
+    },
+    {
+        "id":  "e0e1a95e-9e75-4615-aff7-53c07496178d",
+        "name":  "Graduation Stage Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/graduation-stage-set.glb"
+    },
+    {
+        "id":  "f365d984-7d99-46b0-aab6-65a79bdef110",
+        "name":  "Kindergarten Classroom Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/kindergarten-classroom-set.glb"
+    },
+    {
+        "id":  "76b736d0-98e5-41f6-a31b-cd6ef91d378c",
+        "name":  "Low Poly Classroom Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/low-poly-classroom-set.glb"
+    },
+    {
+        "id":  "219e42bd-85f4-4a46-a066-7b329a175693",
+        "name":  "Principals Office Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/principals-office-set.glb"
+    },
+    {
+        "id":  "6fe06efe-dfbf-455d-9a1c-f41d06461ffa",
+        "name":  "Red Brick School",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/red-brick-school.glb"
+    },
+    {
+        "id":  "c31d91b3-1477-4959-8c4b-d10f01b2bb40",
+        "name":  "Rusty School Lockers",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/rusty-school-lockers.glb"
+    },
+    {
+        "id":  "8a91d445-5210-40dd-be98-1f5e367b790b",
+        "name":  "School Art Room Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-art-room-set.glb"
+    },
+    {
+        "id":  "37805e98-0e1b-4492-be21-a199dd08796e",
+        "name":  "School Auditorium Stage",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-auditorium-stage.glb"
+    },
+    {
+        "id":  "ba7156b0-b097-4e48-a903-1b657933177a",
+        "name":  "School Bike Shed",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-bike-shed.glb"
+    },
+    {
+        "id":  "986cc088-7421-4816-a4f1-cc5cad606391",
+        "name":  "School Cafeteria Food Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-cafeteria-food-set.glb"
+    },
+    {
+        "id":  "7c325125-cf58-438b-938c-05b370fe0b3d",
+        "name":  "School Cafeteria Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-cafeteria-set.glb"
+    },
+    {
+        "id":  "b4564f6f-1e85-413c-9957-c91b8bb002e3",
+        "name":  "School Chemistry Lab Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-chemistry-lab-set.glb"
+    },
+    {
+        "id":  "886c4701-312d-44d5-9c56-79bc2fd76ae0",
+        "name":  "School Computer Lab",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-computer-lab.glb"
+    },
+    {
+        "id":  "73e9869f-9835-4ca1-afc7-5710e3f5cbce",
+        "name":  "School Crossing Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-crossing-set.glb"
+    },
+    {
+        "id":  "c5cb5b23-4354-45de-a2dd-10e5231ebdc8",
+        "name":  "School Front Office Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-front-office-set.glb"
+    },
+    {
+        "id":  "61bed471-187c-46a0-8809-822ba34ba2fb",
+        "name":  "School Gym Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-gym-set.glb"
+    },
+    {
+        "id":  "d630ab89-de89-4ce0-b3af-ac3e0119843d",
+        "name":  "School Hallway Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-hallway-set.glb"
+    },
+    {
+        "id":  "49585bbf-69e3-4671-be34-9f6dcc4de399",
+        "name":  "School Library Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-library-set.glb"
+    },
+    {
+        "id":  "d179473f-66af-4b95-b30b-3beebc54680f",
+        "name":  "School Locker Room Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-locker-room-set.glb"
+    },
+    {
+        "id":  "848a1288-112d-4ef2-9edf-2ad864ba0663",
+        "name":  "School Music Room",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-music-room.glb"
+    },
+    {
+        "id":  "77cfbc87-f4ef-4695-8347-8e1a5bf1cb7e",
+        "name":  "School Nurse Office",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-nurse-office.glb"
+    },
+    {
+        "id":  "56856c6b-105e-400c-8913-c0732457789a",
+        "name":  "School Science Lab Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-science-lab-set.glb"
+    },
+    {
+        "id":  "778e1574-5055-4be6-9c7e-412051e85275",
+        "name":  "School Sign Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-sign-set.glb"
+    },
+    {
+        "id":  "06107448-2b0d-452b-86f7-77a64bff23c2",
+        "name":  "School Sports Field Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-sports-field-set.glb"
+    },
+    {
+        "id":  "ab3fe9a7-352e-433c-93eb-0a72b148b842",
+        "name":  "School Supplies Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/school-supplies-set.glb"
+    },
+    {
+        "id":  "0823b521-2934-42ab-9cfe-61000b650120",
+        "name":  "Teachers Lounge Set",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/teachers-lounge-set.glb"
+    },
+    {
+        "id":  "4f712bb3-32a1-45f0-ac0a-8c3bf46fcb62",
+        "name":  "Yellow School Bus",
+        "category":  "school",
+        "path":  "/models/catalog/school/school/yellow-school-bus.glb"
+    },
+    {
+        "id":  "96c17883-070e-4625-a0fa-b604c88a015e",
+        "name":  "Arcade Prize Shop",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/arcade-prize-shop.glb"
+    },
+    {
+        "id":  "129c9e7e-1663-4d23-bbf1-c535e3098e9f",
+        "name":  "Bakery Display Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/bakery-display-set.glb"
+    },
+    {
+        "id":  "9464f67d-0604-47d3-b9dd-172b0062a1f9",
+        "name":  "Bank Counter Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/bank-counter-set.glb"
+    },
+    {
+        "id":  "147565fe-29cb-4e04-9fd3-6361bb4fb972",
+        "name":  "Bowling Alley Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/bowling-alley-set.glb"
+    },
+    {
+        "id":  "834d6819-548b-4d16-999b-249883ffd8e2",
+        "name":  "Bubble Tea Shop Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/bubble-tea-shop-set.glb"
+    },
+    {
+        "id":  "e7aae246-9be1-476d-8038-90c8829bb6de",
+        "name":  "Burger Restaurant Counter",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/burger-restaurant-counter.glb"
+    },
+    {
+        "id":  "bb547e7d-12b8-4ba3-a1da-65ba68b4bc1a",
+        "name":  "Cafe Counter",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/cafe-counter.glb"
+    },
+    {
+        "id":  "f2ec7453-13c5-40be-b6a0-c7394cb98582",
+        "name":  "Car Dealership Showroom",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/car-dealership-showroom.glb"
+    },
+    {
+        "id":  "432c3a76-85c9-41df-a52e-f81bcf1e29b8",
+        "name":  "Cinema Lobby Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/cinema-lobby-set.glb"
+    },
+    {
+        "id":  "a59fd094-c0d6-429f-8c17-4ea077b17eb1",
+        "name":  "Classic Cinema Front",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/classic-cinema-front.glb"
+    },
+    {
+        "id":  "b1a9458d-4f9d-445c-830d-9915b7181cb0",
+        "name":  "Clothing Boutique Interior",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/clothing-boutique-interior.glb"
+    },
+    {
+        "id":  "5d6db607-13c7-4b1c-a0ca-8196ce16d1d0",
+        "name":  "Coffee Drive Thru Kiosk",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/coffee-drive-thru-kiosk.glb"
+    },
+    {
+        "id":  "1af2d140-e6a3-4436-9bad-91e87786fbc0",
+        "name":  "Conveyor Sushi Bar",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/conveyor-sushi-bar.glb"
+    },
+    {
+        "id":  "dba39e57-5219-45f2-8968-3bce8d17389d",
+        "name":  "Dance Studio Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/dance-studio-set.glb"
+    },
+    {
+        "id":  "b270dbd3-c94e-44e3-82e7-75c40d2afa26",
+        "name":  "Electronics Store Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/electronics-store-set.glb"
+    },
+    {
+        "id":  "c849a80c-7e42-458a-bf7c-f0e3e4b832f7",
+        "name":  "Furniture Store Showroom",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/furniture-store-showroom.glb"
+    },
+    {
+        "id":  "c4e0b4f7-f022-47d0-8606-3fd01414ab0c",
+        "name":  "Hair Salon Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/hair-salon-set.glb"
+    },
+    {
+        "id":  "828b38b5-7e27-41cf-b115-918684fd7fb6",
+        "name":  "Hardware Store Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/hardware-store-set.glb"
+    },
+    {
+        "id":  "4c53452a-6937-4aed-8115-bd758624c7bc",
+        "name":  "Hotel Lobby Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/hotel-lobby-set.glb"
+    },
+    {
+        "id":  "27adccf0-45e5-4d26-ace9-0b6da7f3abab",
+        "name":  "Hotel Room Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/hotel-room-set.glb"
+    },
+    {
+        "id":  "63a95891-c96b-4934-bc21-72e2bd1037b8",
+        "name":  "Ice Cream Parlour",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/ice-cream-parlour.glb"
+    },
+    {
+        "id":  "a26dbffc-5049-4904-b895-f3a7e0fd1b74",
+        "name":  "Jewellery Store Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/jewellery-store-set.glb"
+    },
+    {
+        "id":  "a0951ea2-7368-485d-9576-565e8f060bc3",
+        "name":  "Juice Bar Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/juice-bar-set.glb"
+    },
+    {
+        "id":  "8bbe8d45-3543-47a3-acf9-c841a04e3cc6",
+        "name":  "Laundromat Shop Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/laundromat-shop-set.glb"
+    },
+    {
+        "id":  "8fa513f3-9227-49d6-9ee5-e2bc286fcf68",
+        "name":  "Low Poly Barber Shop",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/low-poly-barber-shop.glb"
+    },
+    {
+        "id":  "ae44e941-1a94-4107-a2b3-893e51fa58b4",
+        "name":  "Low Poly Bookstore Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/low-poly-bookstore-set.glb"
+    },
+    {
+        "id":  "2c6cd5f2-2682-47f6-9127-e89232e885c6",
+        "name":  "Low Poly Candy Store",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/low-poly-candy-store.glb"
+    },
+    {
+        "id":  "ecc0e1a9-bd52-48f6-898b-c487326331a1",
+        "name":  "Low Poly Donut Shop",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/low-poly-donut-shop.glb"
+    },
+    {
+        "id":  "aa35f645-80d8-4bd0-9655-f27d5f594260",
+        "name":  "Low Poly Flower Shop",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/low-poly-flower-shop.glb"
+    },
+    {
+        "id":  "e74192b7-3f94-4d0d-bed1-cf1eefa7c6c7",
+        "name":  "Low Poly Grocery Props",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/low-poly-grocery-props.glb"
+    },
+    {
+        "id":  "19daad40-199d-434e-82b5-6f6861e233e3",
+        "name":  "Low Poly Nail Salon",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/low-poly-nail-salon.glb"
+    },
+    {
+        "id":  "cda06da8-272f-43ef-96b1-757deea113a2",
+        "name":  "Low Poly Photo Studio",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/low-poly-photo-studio.glb"
+    },
+    {
+        "id":  "560bcd9c-5b12-4680-af0e-25f587fe7b01",
+        "name":  "Low Poly Taco Stand",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/low-poly-taco-stand.glb"
+    },
+    {
+        "id":  "9faca866-d84c-4094-9e21-c68d30f37319",
+        "name":  "Low Poly Town Gym",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/low-poly-town-gym.glb"
+    },
+    {
+        "id":  "913baa7b-3d9f-49f4-bb97-b44cc0b4bd7e",
+        "name":  "Low Poly Toy Store",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/low-poly-toy-store.glb"
+    },
+    {
+        "id":  "d46ce82e-bdb3-4786-88d7-651f9aa0d0e8",
+        "name":  "Mall Atrium Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/mall-atrium-set.glb"
+    },
+    {
+        "id":  "4b8dc820-0c67-4bb3-9174-9e206086ebe5",
+        "name":  "Mall Food Court Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/mall-food-court-set.glb"
+    },
+    {
+        "id":  "ab389b2a-e249-4a00-99a7-fb664d01d353",
+        "name":  "Pet Shop Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/pet-shop-set.glb"
+    },
+    {
+        "id":  "bc88511f-4523-430c-af88-d55e54d9f885",
+        "name":  "Pink Fashion Boutique",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/pink-fashion-boutique.glb"
+    },
+    {
+        "id":  "917c4f91-e6d0-4ea7-b160-47abfbc2a336",
+        "name":  "Pizza Shop Counter",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/pizza-shop-counter.glb"
+    },
+    {
+        "id":  "c3eca0bf-e5e2-4ed2-bdc8-abf668fed2ad",
+        "name":  "Post Office Counter Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/post-office-counter-set.glb"
+    },
+    {
+        "id":  "5981c286-25a1-4e47-82b4-51f1266a99d3",
+        "name":  "Retro Burger Drive In",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/retro-burger-drive-in.glb"
+    },
+    {
+        "id":  "670d753b-a901-4607-a99b-956fb92b7911",
+        "name":  "Retro Diner Kit",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/retro-diner-kit.glb"
+    },
+    {
+        "id":  "165d4db0-c19a-443a-9b90-068db81ab7c4",
+        "name":  "Supermarket Checkout Set",
+        "category":  "shops-and-restaurants",
+        "path":  "/models/catalog/shops-and-restaurants/shops-and-restaurants/supermarket-checkout-set.glb"
+    },
+    {
+        "id":  "427017c8-195d-4a8c-a79f-9af570bde891",
+        "name":  "Civic Town Hall",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/civic-town-hall.glb"
+    },
+    {
+        "id":  "2fab7421-aae1-4f3b-a4df-53cb89081d6a",
+        "name":  "Drive Thru Lane Kit",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/drive-thru-lane-kit.glb"
+    },
+    {
+        "id":  "59165cb1-4d60-4879-9106-9ecefc17f900",
+        "name":  "Ev Charging Station",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/ev-charging-station.glb"
+    },
+    {
+        "id":  "036778c4-2d7d-48dc-9bf0-0a3c3bba2e6a",
+        "name":  "Founder Statue Monument",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/founder-statue-monument.glb"
+    },
+    {
+        "id":  "fe9d489d-a70f-4417-9b11-ee1993a7f877",
+        "name":  "Gas Station Pump Island",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/gas-station-pump-island.glb"
+    },
+    {
+        "id":  "40de265a-5669-4140-9638-d6cbdae0a499",
+        "name":  "Low Poly Courthouse",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/low-poly-courthouse.glb"
+    },
+    {
+        "id":  "2e9b7c6f-2b30-4f36-a745-feb8901d7da1",
+        "name":  "Low Poly Skate Park",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/low-poly-skate-park.glb"
+    },
+    {
+        "id":  "8725be67-75d9-47fc-b6a4-25bd07035f0e",
+        "name":  "Low Poly Taxi Stand",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/low-poly-taxi-stand.glb"
+    },
+    {
+        "id":  "985d0f54-4d33-432b-9b7e-ed610bf8d9b5",
+        "name":  "Modern Public Library",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/modern-public-library.glb"
+    },
+    {
+        "id":  "100ca65e-64b3-487e-8dd3-9b794e792bfd",
+        "name":  "Modern Train Platform",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/modern-train-platform.glb"
+    },
+    {
+        "id":  "aa19dcaa-a72d-4723-8191-7439a4e47145",
+        "name":  "Outdoor Fitness Park",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/outdoor-fitness-park.glb"
+    },
+    {
+        "id":  "82815d8a-7456-4b88-a82b-4d841a5db293",
+        "name":  "Park Footbridge",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/park-footbridge.glb"
+    },
+    {
+        "id":  "785cfa24-6946-46bd-895c-8505cda0db8a",
+        "name":  "Park Gazebo",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/park-gazebo.glb"
+    },
+    {
+        "id":  "7d749144-e4bc-4aa9-b543-78148c7cb18f",
+        "name":  "Park Picnic Area",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/park-picnic-area.glb"
+    },
+    {
+        "id":  "75916f86-aa41-42d2-bc66-b0942eab7e4a",
+        "name":  "Parking Garage Entrance",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/parking-garage-entrance.glb"
+    },
+    {
+        "id":  "eeec2e5d-83eb-4366-af57-332df9b1bf58",
+        "name":  "Parking Lot Kit",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/parking-lot-kit.glb"
+    },
+    {
+        "id":  "2caf0a33-21ea-4cfb-a273-e707a0a45eeb",
+        "name":  "Shopping Mall Entrance",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/shopping-mall-entrance.glb"
+    },
+    {
+        "id":  "d32e14eb-5460-4119-bc9c-417035a3773b",
+        "name":  "Suburban Street Props",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/suburban-street-props.glb"
+    },
+    {
+        "id":  "381d6392-9f5e-4789-9ba0-68cc2ebe991b",
+        "name":  "Town Atm Booth",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-atm-booth.glb"
+    },
+    {
+        "id":  "6fa7dfe4-d2cc-4613-9cb3-42933f239e1e",
+        "name":  "Town Bus Stop",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-bus-stop.glb"
+    },
+    {
+        "id":  "4083f24b-ff76-4d27-b301-215832506a65",
+        "name":  "Town Car Wash",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-car-wash.glb"
+    },
+    {
+        "id":  "e6ddf98e-5ebb-4354-a147-aacef723d388",
+        "name":  "Town Dog Park",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-dog-park.glb"
+    },
+    {
+        "id":  "898aeebe-a550-4ba0-9153-4ca0bf09a49c",
+        "name":  "Town Flower Bed Set",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-flower-bed-set.glb"
+    },
+    {
+        "id":  "5ddcc883-d2c1-4133-86d4-ea0ff6ad3d2d",
+        "name":  "Town Public Restroom",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-public-restroom.glb"
+    },
+    {
+        "id":  "d776d6d2-75b1-4d73-8362-1922094afe8c",
+        "name":  "Town Road Kit",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-road-kit.glb"
+    },
+    {
+        "id":  "529dcb46-2a0e-4798-b553-8379c2f98f8a",
+        "name":  "Town Roundabout Island",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-roundabout-island.glb"
+    },
+    {
+        "id":  "1c8c76aa-1103-42dc-9ff4-d7e0912a0c41",
+        "name":  "Town Sidewalk Kit",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-sidewalk-kit.glb"
+    },
+    {
+        "id":  "a37a6529-ecdb-47bf-8171-b2771663da06",
+        "name":  "Town Square Clock",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-square-clock.glb"
+    },
+    {
+        "id":  "22e44634-64e2-432a-a7b8-cff123bf3a98",
+        "name":  "Town Streetlight Set",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-streetlight-set.glb"
+    },
+    {
+        "id":  "fc564af0-9692-4ef7-916c-444a9b0aa945",
+        "name":  "Town Strip Mall Plaza",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-strip-mall-plaza.glb"
+    },
+    {
+        "id":  "49ddd0dc-7cc3-4555-a2c2-3f58a08c1cc7",
+        "name":  "Town Tennis Court",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-tennis-court.glb"
+    },
+    {
+        "id":  "94323217-8075-44f8-b9c3-807c12022755",
+        "name":  "Town Welcome Sign",
+        "category":  "town-streets",
+        "path":  "/models/catalog/town-streets/town-streets/town-welcome-sign.glb"
+    }
+]
