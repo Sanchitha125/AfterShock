@@ -8,6 +8,7 @@ import './game.css';
 import './intel-chip.css';
 import { openDrainagePipeMiniGame } from './pipeMinigame.js';
 import { launchIntelChipPuzzle } from './intelChipPuzzle.js';
+import { detectHardwareProfile, runBatchInference, runIntelBenchmark } from './intelAiEngine.js';
 
 const $=(s)=>document.querySelector(s), $$=(s)=>[...document.querySelectorAll(s)];
 const GRID=12,TILE=1.12,HALF=(GRID-1)/2;
@@ -52,6 +53,7 @@ const tools={
   ['water','🚰','Jal Water Tank',1150,'Adds +45 Water supply to connected roads. +80 City Value.'],
   ['drain','▤','Storm Nala Drain',550,'Drains monsoon puddles on connected roads & keeps asphalt safe.'],
   ['pump','💧','Pump station',1250,'Heavy road drainage (7 tiles) & flood protection. +85 City Value.'],
+  ['waste','♻️','Waste & Recycling Hub',220,'Clears urban waste & prevents drain clogging during monsoons. +45 Value.'],
   ['pipe','〰️','Pipe link',120,'Extends water supply lines across tiles. +15 City Value.']
  ],
  defence:[
@@ -98,7 +100,7 @@ const catalogLoader=new GLTFLoader();
 const modelCache=new Map();
 const modelLoading=new Map();
 const ROAD_KIT_PATH='/models/catalog/town-streets/town-streets/town-road-kit.glb';
-const STRUCTURE_MODELS={hospital:'/models/catalog/low-poly-hospital.glb',school:'/models/catalog/school/school/red-brick-school.glb',market:'/models/market.glb',intel:'/models/Intel_Office.glb',fire:'/models/catalog/brick-fire-station.glb',park:'/models/catalog/town-streets/town-streets/outdoor-fitness-park.glb',wetland:'/models/catalog/town-streets/town-streets/park-footbridge.glb',shelter:'/models/catalog/town-streets/town-streets/civic-town-hall.glb',quake:'/models/catalog/town-streets/town-streets/low-poly-courthouse.glb',power:'/models/catalog/town-streets/town-streets/gas-station-pump-island.glb',pump:'/models/catalog/town-streets/town-streets/ev-charging-station.glb',seawall:'/models/catalog/town-streets/town-streets/town-sidewalk-kit.glb',bus:'/models/catalog/low-poly-city-bus.glb',roundabout:'/models/catalog/town-roundabout-island.glb'};
+const STRUCTURE_MODELS={hospital:'/models/catalog/low-poly-hospital.glb',school:'/models/catalog/school/school/red-brick-school.glb',market:'/models/market.glb',intel:'/models/Intel_Office.glb',fire:'/models/catalog/brick-fire-station.glb',park:'/models/catalog/town-streets/town-streets/outdoor-fitness-park.glb',wetland:'/models/catalog/town-streets/town-streets/park-footbridge.glb',shelter:'/models/catalog/town-streets/town-streets/civic-town-hall.glb',quake:'/models/catalog/town-streets/town-streets/low-poly-courthouse.glb',power:'/models/catalog/town-streets/town-streets/gas-station-pump-island.glb',pump:'/models/catalog/town-streets/town-streets/ev-charging-station.glb',waste:'/models/WasteManagementHub.glb',seawall:'/models/catalog/town-streets/town-streets/town-sidewalk-kit.glb',bus:'/models/catalog/low-poly-city-bus.glb',roundabout:'/models/catalog/town-roundabout-island.glb'};
 const EXTRA_CATALOG_ASSETS=[
  {id:'city-market',name:'Market Building',category:'shops-and-restaurants',path:'/models/market.glb',customCost:900,desc:'3D Market · Trade hub adding +180 jobs & +220 City Value.'},
  {id:'intel-office',name:'Intel AI Hub',category:'root',path:'/models/Intel_Office.glb',customCost:250,desc:'Special landmark · complete the Silicon Architect router to deploy.'}
@@ -447,6 +449,7 @@ function makeBuilding(type,x,z,variant='small',onPartReady){const g=new THREE.Gr
   if(type==='water'){addBox(g,0,0,0,.9,.22,.85,M.concrete);const tank=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.65,12),M.glass);tank.position.y=.7;g.add(tank)}
   if(type==='drain'){addBox(g,0,0,0,.88,.12,.88,M.dark);for(let i=-2;i<=2;i++)addBox(g,i*.14,.13,0,.045,.025,.75,M.concrete,false)}
   if(type==='pump'){addBox(g,0,0,0,.8,.48,.8,M.roof2)}
+  if(type==='waste'){addBox(g,0,0,0,.82,.42,.82,mat('#3d7a64'));addBox(g,0,.43,0,.9,.1,.9,mat('#65d6a6'));addBox(g,-.2,.15,.42,.18,.22,.05,mat('#ffd166'),false);addBox(g,.2,.15,.42,.18,.22,.05,mat('#58b6ff'),false)}
   if(type==='seawall')addBox(g,0,0,0,1.05,.62,.36,mat('#b7c8c5'));
   if(type==='wetland'||type==='park'){const pond=new THREE.Mesh(new THREE.CircleGeometry(.35,12),type==='wetland'?M.water:M.grass);pond.rotation.x=-Math.PI/2;pond.position.y=.03;g.add(pond);for(let i=0;i<5;i++){const a=i*1.25;makeTree(g,Math.cos(a)*.31,Math.sin(a)*.31,.6)}}
   if(type==='pipe')addBox(g,0,.04,0,.8,.08,.8,M.pipe)
@@ -3870,7 +3873,44 @@ function tickGameClock(now){
  updateDayNightLighting(now);
 }
 
-function animate(){requestAnimationFrame(animate);const now=performance.now();updateOceanWaves(now);if(!state.simulationPaused){updateActiveDisaster(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now)}if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
+let fpsFrames=0,fpsLast=performance.now(),hardwarePopulated=false;
+let aiVisionEnabled=false,aiVisionGroup=null;
+function updateAiVisionOverlay(){
+ if(!scene)return;
+ if(!aiVisionEnabled){if(aiVisionGroup){scene.remove(aiVisionGroup);aiVisionGroup=null}return}
+ if(!aiVisionGroup){aiVisionGroup=new THREE.Group();scene.add(aiVisionGroup)}
+ aiVisionGroup.clear();
+ const rainVal=state.rainLevel==='heavy'?1:state.rainLevel==='medium'?.65:state.rainLevel==='light'?.35:.15;
+ let wasteHubs=0,totalBuildings=0;
+ state.buildings.forEach(b=>{totalBuildings++;if(b.id==='waste')wasteHubs++});
+ const wasteLoad=totalBuildings>0?Math.max(0,Math.min(1,(totalBuildings-wasteHubs*8)/Math.max(8,totalBuildings))):0;
+ const batch=[],tiles=[];
+ for(let r=0;r<GRID;r++){
+  for(let c=0;c<GRID;c++){
+   const k=key(c,r),b=state.buildings.get(k),p=worldPos(c,r);
+   const h=terrainHeight(p.x,p.z);
+   const lowElev=Math.max(0,Math.min(1,1-h/.65));
+   const nearWater=Math.max(0,Math.min(1,1-Math.abs(p.x-shoreX(p.z))/16));
+   const drainDeficit=b?.isDrained?0:.85;
+   const trafficLoad=b&&isRoadBuilding(b)?.6:.2;
+   batch.push(new Float32Array([lowElev,nearWater,rainVal,drainDeficit,wasteLoad,trafficLoad]));
+   tiles.push({x:p.x,y:h+.07,z:p.z});
+  }
+ }
+ const {results,elapsedMs,ips}=runBatchInference(batch);
+ const geo=new THREE.PlaneGeometry(TILE*.92,TILE*.92);
+ for(let i=0;i<results.length;i++){
+  const risk=results[i].floodRisk;
+  const color=risk>.68?'#ff4d5a':risk>.42?'#ffbe42':'#3de8a5';
+  const matMesh=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.48,side:THREE.DoubleSide,depthWrite:false});
+  const m=new THREE.Mesh(geo,matMesh);
+  m.rotation.x=-Math.PI/2;
+  m.position.set(tiles[i].x,tiles[i].y,tiles[i].z);
+  aiVisionGroup.add(m);
+ }
+ toast(`AI Digital Twin: ${results.length} tiles inferred in ${elapsedMs.toFixed(2)} ms (${ips.toLocaleString('en-IN')} inf/s)`,3200);
+}
+function animate(){requestAnimationFrame(animate);const now=performance.now();fpsFrames++;if(now-fpsLast>=500){const fps=Math.round((fpsFrames*1000)/(now-fpsLast));const fpsEl=$('#fps');if(fpsEl)fpsEl.textContent=String(fps);fpsFrames=0;fpsLast=now}if(!hardwarePopulated&&renderer){hardwarePopulated=true;const hw=detectHardwareProfile(renderer.getContext());if($('#device-label'))$('#device-label').textContent=hw.deviceLabel;if($('#ai-hardware'))$('#ai-hardware').textContent=hw.aiRuntime}updateOceanWaves(now);if(!state.simulationPaused){updateActiveDisaster(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now)}if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
 
 function setIntroProgress(value,status){const percent=Math.round(value);$('#loading-percent').textContent=`${percent}%`;$('#loading-status').textContent=status;$('#loading-bar').style.width=`${percent}%`}
 
@@ -3918,7 +3958,15 @@ $('#dev-fund-add')?.addEventListener('click',()=>{
  updateUI();refreshCampaignGoals();playSfx('coin');
  toast(`[DEV] +₹${amt.toLocaleString('en-IN')} added`);
 });
+if(window.location.search.includes('dev=1'))$('#dev-funds-bar')?.classList.remove('hidden');
 $('#dev-fund-hide')?.addEventListener('click',()=>$('#dev-funds-bar')?.classList.add('hidden'));
+$('#ai-vision-btn')?.addEventListener('click',()=>{aiVisionEnabled=!aiVisionEnabled;$('#ai-vision-btn')?.classList.toggle('active',aiVisionEnabled);updateAiVisionOverlay()});
+$('#ai-benchmark-btn')?.addEventListener('click',()=>{
+ playSfx('modal');
+ const hw=detectHardwareProfile(renderer?.getContext());
+ const res=runIntelBenchmark(4000);
+ openModal('⚡ INTEL ON-DEVICE AI BENCHMARK',`<p>Live neural network (6→8→2 MLP) benchmarked directly on your hardware:</p><p><b>Device:</b> ${hw.deviceLabel}</p><p><b>AI Runtime:</b> ${hw.aiRuntime}</p><p><b>Batch (4,000 tile inferences):</b> <b class="good">${res.singleMs} ms</b></p><p><b>Throughput:</b> <b class="good">${res.singleIps.toLocaleString('en-IN')} inferences/sec</b></p><p><b>WebGL Renderer:</b> ${hw.gpu}</p>`,[{label:'CLOSE',primary:true,run:()=>true}]);
+});
 
 function createStormSkyTexture(){
  const canvas=document.createElement('canvas'),cloudCanvas=document.createElement('canvas');canvas.width=512;canvas.height=256;cloudCanvas.width=512;cloudCanvas.height=128;const context=canvas.getContext('2d'),cloudContext=cloudCanvas.getContext('2d');if(!context||!cloudContext)return null;const image=context.createImageData(canvas.width,canvas.height),cloudImage=cloudContext.createImageData(cloudCanvas.width,cloudCanvas.height);let seed=7919;const random=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
