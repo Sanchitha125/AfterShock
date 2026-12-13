@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 import './game.css';
+import { openDrainagePipeMiniGame } from './pipeMinigame.js';
 
 const $=(s)=>document.querySelector(s), $$=(s)=>[...document.querySelectorAll(s)];
 const GRID=12,TILE=1.12,HALF=(GRID-1)/2;
@@ -11,45 +12,47 @@ const ROAD_WIDTH=1.68;
 const ROAD_FRONT_EDGE=(CHUNK_SIZE-0.5-HALF)*TILE;
 const ROAD_Z=ROAD_FRONT_EDGE+ROAD_WIDTH*0.5;
 const HIGHWAY_SPAN=CHUNK_SIZE*TILE*(CHUNK_VIEW_RADIUS*2+1)+14;
-const CAM_MIN_X=-40,CAM_MAX_X=40,CAM_MIN_Z=-40,CAM_MAX_Z=ROAD_FRONT_EDGE-0.8;
+const OCEAN_SHORE_X=48.8,HIGHWAY_LEFT_X=-HIGHWAY_SPAN*.5,HIGHWAY_RIGHT_X=47.6;
+function shoreX(z){return OCEAN_SHORE_X+Math.sin(z*.12)*.95+Math.cos(z*.05)*.5}
+const CAM_MIN_X=-40,CAM_MAX_X=56,CAM_MIN_Z=-40,CAM_MAX_Z=ROAD_FRONT_EDGE-0.8;
 function chunkOf(c,r){return `${Math.floor(c/CHUNK_SIZE)},${Math.floor(r/CHUNK_SIZE)}`}
 function isFrontChunkCoords(cx,cz){return cz<=0}
 function isFrontTile(c,r){return r<CHUNK_SIZE}
 function chunkPrice(cx,cz){const ring=Math.max(Math.abs(cx),Math.abs(cz));return ring===0?0:Math.round((4500+ring*3200)/100)*100}
-function adjacentChunks(){const result=[];for(let z=-CHUNK_VIEW_RADIUS;z<=0;z++)for(let x=-CHUNK_VIEW_RADIUS;x<=CHUNK_VIEW_RADIUS;x++)if(!(x===0&&z===0))result.push([x,z]);return result}
+function adjacentChunks(){const result=[];for(let z=-CHUNK_VIEW_RADIUS;z<=0;z++)for(let x=-CHUNK_VIEW_RADIUS;x<=3;x++)if(!(x===0&&z===0))result.push([x,z]);return result}
 const districtDefs={
- central:{name:'Central District',cost:0,risk:{rain:25,quake:20,tsunami:5},tiles:[[0,0,5,7]],color:'#83b99a'},
- riverside:{name:'Riverside District',cost:5200,risk:{rain:85,quake:35,tsunami:15},tiles:[[6,5,11,8]],color:'#75a990'},
- coastal:{name:'Coastal District',cost:7600,risk:{rain:45,quake:40,tsunami:95},tiles:[[6,9,11,9]],color:'#79aaa1'},
- industrial:{name:'Industrial District',cost:6400,risk:{rain:50,quake:55,tsunami:25},tiles:[[6,0,11,4]],color:'#7fa487'},
- oldtown:{name:'Old Town',cost:5800,risk:{rain:35,quake:75,tsunami:20},tiles:[[0,8,5,9]],color:'#8da77e'}
+ central:{name:'MG Road Central',cost:0,risk:{rain:25,quake:20,tsunami:5},tiles:[[0,0,5,7]],color:'#83b99a'},
+ riverside:{name:'Ghat & Riverfront',cost:5200,risk:{rain:85,quake:35,tsunami:15},tiles:[[6,5,11,8]],color:'#75a990'},
+ coastal:{name:'Marine Drive Coast',cost:7600,risk:{rain:45,quake:40,tsunami:95},tiles:[[6,9,11,9]],color:'#79aaa1'},
+ industrial:{name:'GIDC Tech & Trade',cost:6400,risk:{rain:50,quake:55,tsunami:25},tiles:[[6,0,11,4]],color:'#7fa487'},
+ oldtown:{name:'Bazaar Purana',cost:5800,risk:{rain:35,quake:75,tsunami:20},tiles:[[0,8,5,9]],color:'#8da77e'}
 };
 const LEVEL_TILE_COST=40,LEVEL_CHUNK_COST=1200;
-const state={player:'',city:'',money:12000,residents:0,visitors:0,population:0,trust:55,day:1,gameMinutes:480,campaignRemaining:600,campaignWarningShown:false,campaignEnded:false,buildings:new Map(),unlocked:new Set(['central','0,0']),leveledTiles:new Set(),mode:'edit',editAction:'add',movingBuilding:null,selected:null,homeVariant:'small',roadVariant:'auto',buildingRotation:0,tab:'city',waterSolved:false,disasterDay:30,nextDisaster:'rain',peakPopulation:0,deaths:0,departures:0,damaged:0,score:0,disasters:0};
+const state={player:'',city:'',money:12000,residents:0,visitors:0,population:0,trust:55,day:1,gameMinutes:480,campaignRemaining:600,campaignWarningShown:false,campaignEnded:false,rainMode:'auto',rainLevel:'clear',buildings:new Map(),unlocked:new Set(['central','0,0']),leveledTiles:new Set(),mode:'edit',editAction:'add',movingBuilding:null,selected:null,homeVariant:'small',roadVariant:'auto',buildingRotation:0,tab:'city',waterSolved:false,disasterDay:30,nextDisaster:'rain',peakPopulation:0,deaths:0,survived:0,lastEvaluation:null,departures:0,damaged:0,score:0,disasters:0};
 const tools={
  city:[
-  ['home','🏠','Homes',650,'Residential capacity (40–260). +45–165 City Value & tax base.'],
-  ['hotel','🏨','Hotel',1400,'Houses 120 visitors & +40 jobs. +130 City Value & tourism.'],
-  ['hospital','🏥','Hospital',1800,'Boosts health +60% & saves lives. +120 City Value resilience.'],
-  ['school','🏫','School',1200,'Provides +80 jobs & civic trust. Adds +95 City Value.'],
-  ['park','🌳','Park',450,'Adds +18% green cover & rain soak. +55 City Value.'],
-  ['market','🏬','Market',900,'Trade hub (+180 jobs & visitors). High +220 City Value.'],
-  ['intel','🏢','Intel Office',10000,'Immune to all disasters. +450 Value & +₹2,000 every 3d.'],
-  ['fire','🚒','Fire station',1450,'Rapid emergency response crew. Adds +90 City Value.']
+  ['home','🏠','Homes',650,'Residential capacity (40–260). Consumes power & water along roads.'],
+  ['hotel','🏨','Hotel',1400,'Houses 120 visitors (+40 jobs). Needs road power & water.'],
+  ['hospital','🏥','Civil Hospital',1800,'Boosts city health +60% & saves lives. Consumes power & water.'],
+  ['school','🏫','Public School',1200,'Provides +80 jobs & trust. Needs road-linked power & water.'],
+  ['park','🌳','Maidan / Park',450,'Adds +18% green cover & monsoon rain soak. +55 City Value.'],
+  ['market','🏬','Bazaar / Market',900,'Trade & mandi hub (+180 jobs, +220 Value). Needs road power & water.'],
+  ['intel','🏢','Intel Office',10000,'Disaster-immune (+450 Value, +₹2k/3d). Needs road power & water.'],
+  ['fire','🚒','Fire station',1450,'Emergency crew (+90 City Value). Needs road power & water.']
  ],
  infra:[
-  ['road','🛣️','Road',90,'Links land to highway (5 kit parts). +25 City Value.'],
-  ['signal','🚦','Traffic Signal',350,'Place on road junctions to cut gridlock & regulate flow. +35 Value.'],
+  ['road','🛣️','Road',90,'Carries traffic, power, water & drainage to buildings. +25 Value.'],
+  ['signal','🚦','Traffic Signal',350,'Place on road junctions to cut gridlock & boost flow. +35 Value.'],
   ['roundabout','⭕','Roundabout',650,'Non-stop 4-way road hub with zero red-light wait. +75 City Value.'],
-  ['power','⚡','Power plant',1700,'Supplies +55% power & +100 jobs. +100 City Value.'],
-  ['water','🚰','Water tank',1150,'Stores clean municipal water (+30%). +80 City Value.'],
-  ['drain','▤','Drainage',550,'Cuts monsoon flash-flooding risk. Adds +45 City Value.'],
-  ['pump','💧','Pump station',1250,'Drains floodwater & +10% water. Adds +85 City Value.'],
-  ['pipe','〰️','Pipe link',120,'Extends water lines across blocks. Adds +15 City Value.']
+  ['power','⚡','Power plant',1700,'Adds +50 Power capacity to connected roads & +100 jobs. +100 Value.'],
+  ['water','🚰','Jal Water Tank',1150,'Adds +45 Water supply to connected roads. +80 City Value.'],
+  ['drain','▤','Storm Nala Drain',550,'Drains monsoon puddles on connected roads & keeps asphalt safe.'],
+  ['pump','💧','Pump station',1250,'Heavy road drainage (7 tiles) & flood protection. +85 City Value.'],
+  ['pipe','〰️','Pipe link',120,'Extends water supply lines across tiles. +15 City Value.']
  ],
  defence:[
   ['seawall','🧱','Sea wall',900,'Shields coastline vs tsunami surges. +70 City Value.'],
-  ['shelter','🛟','Safe shelter',1300,'Protects residents during disasters. +90 City Value.'],
+  ['shelter','🛟','Safe shelter',1300,'Immune to all calamities. Shelters up to 100 residents during evacuation alarms.'],
   ['quake','🏗️','Quake-safe hub',1550,'Seismic shield +5% power boost. Adds +100 City Value.'],
   ['wetland','🪷','Wetland',700,'Flood buffer & +18% green cover. Adds +60 City Value.']
  ],
@@ -57,6 +60,7 @@ const tools={
 };
 const houseTypes={small:{name:'Small House',cost:450,capacity:40,desc:'Compact starter home (capacity: 40).'},big:{name:'Big House',cost:950,capacity:100,desc:'Roomy two-storey family home (capacity: 100).'},villa:{name:'Villa',cost:1650,capacity:140,desc:'Spacious premium home with garden wing (capacity: 140).'},apartments:{name:'2 Apartments',cost:2200,capacity:260,desc:'Two apartment buildings placed together (capacity: 260).'}};
 const HOTEL_CAPACITY=120;
+const SHELTER_CAPACITY=100;
 const roadTypes={
  auto:{name:'Auto-Connect Road',cost:90,part:'Road_Straight',desc:'Auto-shapes straight, curve, T-junction & 4-way connections.'},
  straight:{name:'Straight Road',cost:90,part:'Road_Straight',desc:'Two-lane straight segment. Press R to rotate.'},
@@ -73,8 +77,8 @@ const ROAD_KIT_PARTS=[
  {id:'road-part-intersection',name:'Road: 4-Way Intersection',part:'Road_Intersection',variant:'intersection',cost:140}
 ];
 const allTools=Object.fromEntries(Object.values(tools).flat().map(t=>[t[0],{id:t[0],icon:t[1],name:t[2],cost:t[3],desc:t[4]}]));
-let scene,camera,renderer,controls,raycaster,mouse,buildingGroup,waterGroup,groundGroup,trafficGroup,trafficOverlayGroup,peopleGroup,effectsGroup,apartmentModel,hospitalModel,sunLight,hemiLight,frameCount=0,lastFps=performance.now(),lastCycleFrame=0,lastCampaignFrame=0,lastTrafficFrame=0,lastPeopleFrame=0,lastArrivalTime=0,lastCampaignDisplay=-1,placementGhost=null,lockOverlays=new Map(),terrainMesh=null,terrainGeometry=null,activeDisaster=null;
-const highwayVehicles=[],cityCars=[],roadTraffic=new Map(),cityPeople=[];
+let scene,camera,renderer,controls,raycaster,mouse,buildingGroup,waterGroup,groundGroup,trafficGroup,trafficOverlayGroup,crashGroup,waterPuddleGroup,utilityOverlayGroup,weatherGroup,peopleGroup,effectsGroup,apartmentModel,hospitalModel,sunLight,fillLight,hemiLight,frameCount=0,lastFps=performance.now(),lastCycleFrame=0,lastCampaignFrame=0,lastTrafficFrame=0,lastPeopleFrame=0,lastArrivalTime=0,lastCampaignDisplay=-1,placementGhost=null,lockOverlays=new Map(),terrainMesh=null,terrainGeometry=null,activeDisaster=null,rainSim=null;
+const highwayVehicles=[],cityCars=[],roadTraffic=new Map(),cityPeople=[],trafficCrashes=[];
 const disasterShake=new THREE.Vector3();
 let campaignAudioContext=null;
 const activePanKeys=new Set();
@@ -106,19 +110,38 @@ function loadRoadKitScene(){
  roadKitLoading=new Promise(resolve=>catalogLoader.load(ROAD_KIT_PATH,gltf=>resolve(gltf.scene),undefined,()=>resolve(null)));
  return roadKitLoading;
 }
+let roadKitTileScale=null;
+function roadGroundBounds(node){
+ const groundBox=new THREE.Box3(),fullBox=new THREE.Box3().setFromObject(node);
+ const fullSize=fullBox.getSize(new THREE.Vector3());
+ node.traverse(o=>{
+  if(!o.isMesh)return;
+  const mb=new THREE.Box3().setFromObject(o);
+  const ms=mb.getSize(new THREE.Vector3());
+  if(mb.min.y<fullBox.min.y+Math.max(.12,fullSize.y*.22)&&Math.max(ms.x,ms.z)>=fullSize.x*.35)groundBox.union(mb);
+ });
+ return groundBox.isEmpty()?fullBox:groundBox;
+}
 async function loadRoadPart(partName='Road_Straight'){
  if(roadPartCache.has(partName))return roadPartCache.get(partName);
  const kit=await loadRoadKitScene();
  if(!kit)return null;
  const node=kit.getObjectByName(partName);
  if(!node)return null;
+ if(!roadKitTileScale){
+  const straightNode=kit.getObjectByName('Road_Straight')||node;
+  const sp=straightNode.clone(true);
+  sp.position.set(0,0,0);sp.rotation.set(0,0,0);sp.scale.set(1,1,1);sp.updateMatrixWorld(true);
+  const sb=roadGroundBounds(sp),ss=sb.getSize(new THREE.Vector3());
+  roadKitTileScale=TILE/Math.max(ss.x||1,ss.z||1);
+ }
  const part=node.clone(true);
  part.position.set(0,0,0);
  part.rotation.set(0,0,0);
  part.scale.set(1,1,1);
  part.updateMatrixWorld(true);
- const bounds=new THREE.Box3().setFromObject(part),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
- const scale=TILE/Math.max(size.x||1,size.z||1);
+ const bounds=roadGroundBounds(part),center=bounds.getCenter(new THREE.Vector3());
+ const scale=roadKitTileScale;
  part.scale.setScalar(scale);
  part.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
  part.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});
@@ -127,12 +150,52 @@ async function loadRoadPart(partName='Road_Straight'){
  roadPartCache.set(partName,wrapper);
  return wrapper;
 }
+function addHighwayJoinApron(group){
+ if(!group)return;
+ const existing=group.getObjectByName('highway-apron');
+ if(existing)existing.parent.remove(existing);
+ const apron=new THREE.Group();
+ apron.name='highway-apron';
+ const yaw=group.rotation?.y||0;
+ apron.rotation.y=-yaw;
+ const gapDepth=ROAD_WIDTH*.38;
+ const deck=new THREE.Mesh(new THREE.BoxGeometry(TILE*.64,.026,gapDepth),M.road);
+ deck.position.set(0,.013,TILE*.5+gapDepth*.35);
+ deck.receiveShadow=true;
+ apron.add(deck);
+ for(const sx of [-.24,.24]){
+  const curb=new THREE.Mesh(new THREE.BoxGeometry(.09,.036,gapDepth*.9),M.concrete);
+  curb.position.set(sx,.018,TILE*.5+gapDepth*.3);
+  apron.add(curb);
+ }
+ const centerDash=new THREE.Mesh(new THREE.BoxGeometry(.055,.012,gapDepth*.55),M.yellow);
+ centerDash.position.set(0,.028,TILE*.5+gapDepth*.32);
+ apron.add(centerDash);
+ group.add(apron);
+}
 function addRoadPart(group,partName,onReady){
+ if(!group.getObjectByName('road-base-pad')){
+  const pad=new THREE.Mesh(new THREE.BoxGeometry(TILE,.02,TILE),M.road);
+  pad.name='road-base-pad';
+  pad.position.y=.01;
+  pad.receiveShadow=true;
+  group.add(pad);
+ }
  loadRoadPart(partName).then(model=>{
   if(!model||!group.parent)return;
+  const keepSignal=group.getObjectByName('traffic-signal-rig');
+  const keepApron=group.getObjectByName('highway-apron');
   group.clear();
+  const pad=new THREE.Mesh(new THREE.BoxGeometry(TILE,.02,TILE),M.road);
+  pad.name='road-base-pad';
+  pad.position.y=.01;
+  pad.receiveShadow=true;
+  group.add(pad);
   const clone=model.clone(true);
+  clone.position.y=.012;
   group.add(clone);
+  if(keepSignal)group.add(keepSignal);
+  if(keepApron){keepApron.rotation.y=-(group.rotation?.y||0);group.add(keepApron)}
   onReady?.(clone);
  });
 }
@@ -174,13 +237,15 @@ function tileAtPointer(e){
  const c=Math.round(point.x/TILE+HALF);
  const r=Math.round(point.z/TILE+HALF);
  if(c< -CHUNK_VIEW_RADIUS*CHUNK_SIZE||c>=(CHUNK_VIEW_RADIUS+1)*CHUNK_SIZE||r< -CHUNK_VIEW_RADIUS*CHUNK_SIZE||r>=(CHUNK_VIEW_RADIUS+1)*CHUNK_SIZE)return null;
+ const isWater=c>=CHUNK_SIZE*4||point.x>=shoreX(point.z)-.8;
  const behindRoad=!isFrontTile(c,r);
- return{c,r,isWater:false,behindRoad,chunkId:chunkOf(c,r),locked:behindRoad||!state.unlocked.has(chunkOf(c,r))};
+ return{c,r,isWater,behindRoad,chunkId:chunkOf(c,r),locked:isWater||behindRoad||!state.unlocked.has(chunkOf(c,r))};
 }
 function isTileLeveled(c,r){return state.leveledTiles.has(key(c,r))}
 function initStarterLeveledTiles(){
  state.leveledTiles.clear();
- for(let r=3;r<=11;r++)for(let c=2;c<=5;c++)state.leveledTiles.add(key(c,r));
+ const {cMin,cMax,rMin,rMax}=chunkTileBounds(0,0);
+ for(let r=rMin;r<=rMax;r++)for(let c=cMin;c<=cMax;c++)state.leveledTiles.add(key(c,r));
 }
 function chunkTileBounds(cx,cz){return{cMin:cx*CHUNK_SIZE,cMax:(cx+1)*CHUNK_SIZE-1,rMin:cz*CHUNK_SIZE,rMax:(cz+1)*CHUNK_SIZE-1}}
 function countUnevenInChunk(cx,cz){
@@ -198,27 +263,53 @@ function rawTerrainHeight(x,z){
  return Math.max(-.22,Math.min(.95,.22+h1+h2+h3+ridge));
 }
 function terrainHeight(x,z){
- if(Math.abs(z-ROAD_Z)<=ROAD_WIDTH*.5+.65)return 0;
- const c=Math.round(x/TILE+HALF),r=Math.round(z/TILE+HALF);
- const cz=Math.floor(r/CHUNK_SIZE);
- if(cz<=0&&isTileLeveled(c,r))return 0;
- let h=rawTerrainHeight(x,z);
- const distNorth=ROAD_FRONT_EDGE-z;
- if(distNorth>=0&&distNorth<1.1)h*=distNorth/1.1;
- const distSouth=z-(ROAD_Z+ROAD_WIDTH*.5+.45);
- if(z>ROAD_Z&&distSouth>=0&&distSouth<1.2)h*=distSouth/1.2;
+ const sx=shoreX(z);
+ if(x>sx){
+  return Math.max(-2.6,-(x-sx)*.36);
+ }
+ let h=0;
+ if(Math.abs(z-ROAD_Z)<=ROAD_WIDTH*.5+.65){
+  h=0;
+ }else{
+  const c=Math.round(x/TILE+HALF),r=Math.round(z/TILE+HALF);
+  const cz=Math.floor(r/CHUNK_SIZE);
+  if(cz<=0&&isTileLeveled(c,r))h=0;
+  else{
+   h=rawTerrainHeight(x,z);
+   const distNorth=ROAD_FRONT_EDGE-z;
+   if(distNorth>=0&&distNorth<1.1)h*=distNorth/1.1;
+   const distSouth=z-(ROAD_Z+ROAD_WIDTH*.5+.45);
+   if(z>ROAD_Z&&distSouth>=0&&distSouth<1.2)h*=distSouth/1.2;
+  }
+ }
+ if(x>sx-4.4){
+  const u=Math.max(0,Math.min(1,(sx-x)/4.4));
+  h=h*u*u+.04*(1-u);
+ }
  return h;
 }
 function terrainColorAt(x,z,h){
+ const sx=shoreX(z);
+ if(x>sx+.25)return h<-.9?'#274d59':'#4d787a';
+ if(x>sx-3.2){
+  const wet=x>sx-.65;
+  return wet?'#c7b079':'#e2cc95';
+ }
  const c=Math.round(x/TILE+HALF),r=Math.round(z/TILE+HALF);
  const cz=Math.floor(r/CHUNK_SIZE);
- const n=Math.sin(x*.37+z*.29)*.5+.5;
- const fine=Math.sin(x*1.15-z*.95)*.5+.5;
- if(cz<=0&&isTileLeveled(c,r))return fine>.5?'#b3a378':'#a7976d';
- if(cz>0)return h>.48?'#b5a279':n>.5?'#9c8e6b':'#8d805f';
- if(h>.58)return '#cdb98d';
- if(h<.05)return '#9b8d66';
- return n>.52?(fine>.45?'#bfa97b':'#b7a174'):(fine>.45?'#a9966c':'#9f8d65');
+ const n=Math.sin(x*.33+z*.27)*.5+.5;
+ const patch=Math.sin(x*.13-z*.19)*.5+.5;
+ const fine=Math.sin(x*1.25-z*.95)*.5+.5;
+ if(cz<=0&&isTileLeveled(c,r)){
+  const checker=((c+r)&1)===0;
+  if(patch>.56)return checker?'#9eb07a':'#94a672';
+  return checker?(fine>.5?'#b2a67a':'#aa9e73'):(fine>.5?'#a79b71':'#9e936b');
+ }
+ if(cz>0)return h>.52?'#bfad80':patch>.55?'#8e9569':n>.5?'#9b9068':'#8c805d';
+ if(h>.62)return '#d4c398';
+ if(h>.38)return n>.5?'#c1af7f':'#b5a576';
+ if(h<.06)return patch>.5?'#8f9768':'#979065';
+ return patch>.55?(fine>.45?'#9ba16d':'#919765'):(n>.52?'#b4a274':'#a39369');
 }
 function districtAt(c,r){for(const [id,d] of Object.entries(districtDefs)){if(d.tiles.some(([x1,y1,x2,y2])=>c>=x1&&c<=x2&&r>=y1&&r<=y2))return id}return 'central'}
 function addBox(p,x,y,z,sx,sy,sz,m,cast=true){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y+sy/2,z);o.castShadow=cast;o.receiveShadow=true;p.add(o);return o}
@@ -373,7 +464,7 @@ function clampCameraBounds(){
   camera.position.z+=dz;
  }
 }
-function initScene(){const canvas=$('#game-canvas');scene=new THREE.Scene();scene.background=new THREE.Color('#c7dbd6');scene.fog=new THREE.Fog('#c7dbd6',28,60);camera=new THREE.PerspectiveCamera(42,1,.1,130);camera.position.set(0,15.5,20.5);renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;hemiLight=new THREE.HemisphereLight('#fff8eb','#7d7358',1.95);scene.add(hemiLight);sunLight=new THREE.DirectionalLight('#fff2d5',2.35);sunLight.position.set(-9,18,10);sunLight.castShadow=true;sunLight.shadow.mapSize.set(1024,1024);sunLight.shadow.camera.left=-22;sunLight.shadow.camera.right=22;sunLight.shadow.camera.top=22;sunLight.shadow.camera.bottom=-22;sunLight.shadow.camera.near=1;sunLight.shadow.camera.far=55;sunLight.shadow.bias=-.0005;scene.add(sunLight);controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,.5);controls.enableDamping=true;controls.dampingFactor=.06;controls.enablePan=true;controls.screenSpacePanning=false;controls.minAzimuthAngle=-Math.PI*.36;controls.maxAzimuthAngle=Math.PI*.36;controls.minPolarAngle=.24;controls.maxPolarAngle=Math.PI/2-.14;controls.minDistance=7;controls.maxDistance=32;controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN};controls.update();
+function initScene(){const canvas=$('#game-canvas');scene=new THREE.Scene();scene.background=new THREE.Color('#c7dbd6');scene.fog=new THREE.Fog('#c7dbd6',28,60);camera=new THREE.PerspectiveCamera(42,1,.1,130);camera.position.set(0,15.5,20.5);renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;hemiLight=new THREE.HemisphereLight('#fff8eb','#6d6b52',1.85);scene.add(hemiLight);sunLight=new THREE.DirectionalLight('#fff2d5',2.45);sunLight.position.set(-9,18,10);sunLight.castShadow=true;sunLight.shadow.mapSize.set(2048,2048);sunLight.shadow.camera.left=-24;sunLight.shadow.camera.right=24;sunLight.shadow.camera.top=24;sunLight.shadow.camera.bottom=-24;sunLight.shadow.camera.near=1;sunLight.shadow.camera.far=58;sunLight.shadow.bias=-.00035;sunLight.shadow.normalBias=.024;scene.add(sunLight);fillLight=new THREE.DirectionalLight('#9dc2db',.55);fillLight.position.set(14,10,-12);scene.add(fillLight);controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,.5);controls.enableDamping=true;controls.dampingFactor=.06;controls.enablePan=true;controls.screenSpacePanning=false;controls.minAzimuthAngle=-Math.PI*.36;controls.maxAzimuthAngle=Math.PI*.36;controls.minPolarAngle=.24;controls.maxPolarAngle=Math.PI/2-.14;controls.minDistance=7;controls.maxDistance=32;controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN};controls.update();
 const resize=()=>{const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};new ResizeObserver(resize).observe(canvas);resize();raycaster=new THREE.Raycaster();mouse=new THREE.Vector2();createWorld();updateDayNightLighting();
  let pointerStart=null,pointerMoved=false;
  renderer.domElement.addEventListener('pointerdown',e=>{pointerStart={x:e.clientX,y:e.clientY};pointerMoved=false});
@@ -383,22 +474,67 @@ const resize=()=>{const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||
  window.addEventListener('keydown',e=>{if(e.target?.tagName==='INPUT')return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){activePanKeys.add(k);e.preventDefault()}else if(k==='r'){rotateSelected()}else if(k==='v'){setGameMode('view')}else if(k==='e'){setGameMode('edit')}else if(k==='escape'){if(state.movingBuilding){cancelMove();updateModeUI();clearPlacementGhost();toast('Move cancelled')}else{state.selected=null;if(state.editAction!=='add')setEditAction('add');else{clearPlacementGhost();updateModeUI()}$$('.tool-card').forEach(x=>x.classList.remove('selected'))}}});
  window.addEventListener('keyup',e=>activePanKeys.delete(e.key.toLowerCase()));lastCycleFrame=performance.now();lastCampaignFrame=performance.now();lastTrafficFrame=performance.now();lastPeopleFrame=performance.now();lastArrivalTime=performance.now();animate()
 }
-function makeVehicle(isBus,color){
+const _tireMat=mat('#1b2228',.88,.08),_rimMat=mat('#c9d4da',.35,.55),_grilleMat=mat('#1e2a33',.6,.35);
+function addWheel(g,x,z,r=.058,w=.042){
+ const tire=new THREE.Mesh(new THREE.CylinderGeometry(r,r,w,12),_tireMat);
+ tire.rotation.x=Math.PI/2;tire.position.set(x,r,z);tire.castShadow=true;g.add(tire);
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(r*.52,r*.52,w+.006,10),_rimMat);
+ hub.rotation.x=Math.PI/2;hub.position.set(x,r,z);g.add(hub);
+}
+function makeVehicle(isBus,color,variant='sedan'){
  const g=new THREE.Group();
+ const bodyMat=mat(color||'#e9c66c',.32,.24);
  if(isBus){
-  addBox(g,0,.08,0,.92,.36,.38,mat(color||'#5de1d2',.5,.1));
-  addBox(g,0,.44,0,.86,.06,.34,M.white);
-  addBox(g,.16,.27,.195,.54,.12,.015,M.glass,false);
-  addBox(g,.16,.27,-.195,.54,.12,.015,M.glass,false);
-  addBox(g,.465,.27,0,.015,.14,.32,M.glass,false);
-  for(const wz of [-.12,.12]){addBox(g,.465,.15,wz,.02,.05,.07,headlightMat,false);addBox(g,-.465,.15,wz,.02,.05,.07,taillightMat,false)}
-  for(const wx of [-.28,.28])for(const wz of [-.18,.18])addBox(g,wx,0,wz,.14,.14,.06,M.dark,false);
- }else{
-  addBox(g,0,.07,0,.52,.18,.28,mat(color||'#e9c66c',.5,.1));
-  addBox(g,-.03,.24,0,.28,.14,.24,M.white);
-  for(const wz of [-.08,.08]){addBox(g,.265,.13,wz,.02,.04,.06,headlightMat,false);addBox(g,-.265,.13,wz,.02,.04,.06,taillightMat,false)}
-  for(const wx of [-.15,.15])for(const wz of [-.14,.14])addBox(g,wx,0,wz,.1,.1,.04,M.dark,false);
+  const busRed=variant==='auto'||Math.random()<.55?'#d6443a':'#2d9699';
+  addBox(g,0,.07,0,.94,.36,.40,mat(busRed,.34,.22));
+  addBox(g,0,.22,0,.945,.06,.408,M.white,false);
+  addBox(g,0,.43,0,.90,.045,.36,M.white,false);
+  addBox(g,-.12,.48,0,.28,.045,.22,M.concrete,false);
+  addBox(g,.16,.27,.204,.58,.13,.014,M.glass,false);
+  addBox(g,.16,.27,-.204,.58,.13,.014,M.glass,false);
+  addBox(g,.475,.27,0,.014,.14,.34,M.glass,false);
+  addBox(g,.475,.11,0,.02,.05,.38,_grilleMat,false);
+  for(const wz of [-.13,.13]){addBox(g,.475,.16,wz,.022,.045,.07,headlightMat,false);addBox(g,-.475,.16,wz,.022,.045,.07,taillightMat,false)}
+  for(const wx of [-.28,.28])for(const wz of [-.19,.19])addWheel(g,wx,wz,.075,.05);
+  return g;
  }
+ if(variant==='auto'){
+  const autoBase=mat('#1f5e3b',.38,.18),autoTop=mat('#f4c430',.35,.15);
+  addBox(g,-.02,.05,0,.38,.12,.26,autoBase);
+  addBox(g,.14,.06,0,.12,.14,.15,autoBase);
+  addBox(g,-.02,.17,0,.34,.15,.25,autoTop);
+  addBox(g,.12,.18,0,.03,.11,.19,M.glass,false);
+  addBox(g,.205,.12,0,.02,.045,.05,headlightMat,false);
+  for(const wz of [-.11,.11])addBox(g,-.21,.10,wz,.018,.032,.04,taillightMat,false);
+  addWheel(g,.14,0,.046,.035);
+  addWheel(g,-.13,-.125,.046,.035);
+  addWheel(g,-.13,.125,.046,.035);
+  return g;
+ }
+ const isSuv=variant==='suv',isTaxi=variant==='taxi',isPickup=variant==='pickup';
+ const bodyCol=isTaxi?'#f2c53d':color;
+ const cMat=mat(bodyCol,.3,.26);
+ const len=isSuv?.58:.54,wid=.29;
+ addBox(g,0,.055,0,len,.125,wid,cMat);
+ if(isTaxi)addBox(g,0,.175,0,len*.86,.024,wid*.92,_tireMat,false);
+ addBox(g,len*.5+.004,.07,0,.02,.055,wid*.94,_grilleMat,false);
+ addBox(g,-len*.5-.004,.07,0,.02,.048,wid*.92,_grilleMat,false);
+ if(isPickup){
+  addBox(g,.03,.18,0,.22,.125,wid*.86,cMat);
+  addBox(g,.03,.21,0,.18,.08,wid*.88,M.glass,false);
+  addBox(g,-.15,.18,0,.20,.08,wid*.82,mat('#3d85b8',.75),false);
+ }else if(isSuv){
+  addBox(g,-.03,.18,0,.35,.135,wid*.86,cMat);
+  addBox(g,-.03,.205,0,.31,.09,wid*.88,M.glass,false);
+  addBox(g,-.04,.318,0,.28,.018,wid*.7,_rimMat,false);
+ }else{
+  addBox(g,-.02,.18,0,.28,.115,wid*.84,cMat);
+  addBox(g,-.02,.20,0,.24,.082,wid*.86,M.glass,false);
+ }
+ if(isTaxi)addBox(g,-.02,.30,0,.08,.035,.11,headlightMat,false);
+ for(const sz of [-wid*.52,wid*.52])addBox(g,.09,.18,sz,.025,.022,.03,cMat,false);
+ for(const wz of [-.09,.09]){addBox(g,len*.5+.006,.115,wz,.02,.038,.055,headlightMat,false);addBox(g,-len*.5-.006,.115,wz,.02,.038,.055,taillightMat,false)}
+ for(const wx of [-.16,.16])for(const wz of [-.145,.145])addWheel(g,wx,wz,.054,.038);
  return g;
 }
 function createMainHighway(){
@@ -406,25 +542,27 @@ function createMainHighway(){
  scene.add(trafficGroup);
  highwayVehicles.length=0;
  const roadMat=mat('#3c4f5d',.92),curbMat=mat('#a7b3af',.85),dashMat=M.yellow,lineMat=M.line,postMat=M.dark;
- const deck=new THREE.Mesh(new THREE.BoxGeometry(HIGHWAY_SPAN,.032,ROAD_WIDTH),roadMat);
- deck.position.set(0,.016,ROAD_Z);
+ const hwyLen=HIGHWAY_RIGHT_X-HIGHWAY_LEFT_X,hwyMid=(HIGHWAY_RIGHT_X+HIGHWAY_LEFT_X)*.5;
+ const deck=new THREE.Mesh(new THREE.BoxGeometry(hwyLen,.032,ROAD_WIDTH),roadMat);
+ deck.position.set(hwyMid,.016,ROAD_Z);
  deck.receiveShadow=true;
  groundGroup.add(deck);
- const southCurb=new THREE.Mesh(new THREE.BoxGeometry(HIGHWAY_SPAN,.048,.16),curbMat);
- southCurb.position.set(0,.024,ROAD_Z+ROAD_WIDTH*.5+.08);
+ const southCurb=new THREE.Mesh(new THREE.BoxGeometry(hwyLen,.048,.16),curbMat);
+ southCurb.position.set(hwyMid,.024,ROAD_Z+ROAD_WIDTH*.5+.08);
  southCurb.receiveShadow=true;
  groundGroup.add(southCurb);
+ addBox(groundGroup,HIGHWAY_RIGHT_X+.1,0,ROAD_Z,.28,.12,ROAD_WIDTH+.24,curbMat,true);
  for(const side of [-1,1]){
-  const edge=new THREE.Mesh(new THREE.BoxGeometry(HIGHWAY_SPAN,.01,.05),lineMat);
-  edge.position.set(0,.035,ROAD_Z+side*(ROAD_WIDTH*.5-.12));
+  const edge=new THREE.Mesh(new THREE.BoxGeometry(hwyLen,.01,.05),lineMat);
+  edge.position.set(hwyMid,.035,ROAD_Z+side*(ROAD_WIDTH*.5-.12));
   groundGroup.add(edge);
  }
- for(let x=-HIGHWAY_SPAN*.5+1.5;x<HIGHWAY_SPAN*.5;x+=2.2){
+ for(let x=HIGHWAY_LEFT_X+1.5;x<HIGHWAY_RIGHT_X-1.2;x+=2.2){
   const dash=new THREE.Mesh(new THREE.BoxGeometry(1.05,.01,.06),dashMat);
   dash.position.set(x,.035,ROAD_Z);
   groundGroup.add(dash);
  }
- for(let x=-42;x<=42;x+=8.4){
+ for(let x=-42;x<=44;x+=8.4){
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.82,6),postMat);
   pole.position.set(x,.41,ROAD_Z+ROAD_WIDTH*.5+.09);
   pole.castShadow=true;
@@ -432,14 +570,28 @@ function createMainHighway(){
   const lamp=new THREE.Mesh(new THREE.BoxGeometry(.14,.05,.18),streetLampMat);
   lamp.position.set(x,.83,ROAD_Z+ROAD_WIDTH*.5-.02);
   groundGroup.add(lamp);
+  if(x>=-36&&x<=42){
+   makeTree(groundGroup,x+2.6,ROAD_Z+ROAD_WIDTH*.5+.65,.78);
+   makeTree(groundGroup,x-2.1,ROAD_Z+ROAD_WIDTH*.5+1.1,.64);
+  }
+ }
+ // National Highway green overhead sign gantry at central city approach
+ for(const gx of [-8.4,8.4]){
+  addBox(groundGroup,gx,0,ROAD_Z-ROAD_WIDTH*.5-.06,.08,1.18,.08,postMat,true);
+  addBox(groundGroup,gx,0,ROAD_Z+ROAD_WIDTH*.5+.06,.08,1.18,.08,postMat,true);
+  addBox(groundGroup,gx,1.12,ROAD_Z,.07,.07,ROAD_WIDTH+.24,postMat,true);
+  addBox(groundGroup,gx,.88,ROAD_Z,.08,.36,ROAD_WIDTH*.74,mat('#1a7048',.45),true);
+  addBox(groundGroup,gx,1.01,ROAD_Z,.09,.05,ROAD_WIDTH*.56,M.white,false);
+  addBox(groundGroup,gx,.90,ROAD_Z,.09,.04,ROAD_WIDTH*.42,M.yellow,false);
  }
  const palette=['#5de1d2','#e9c66c','#e78f65','#edf0df','#61c5e0','#c7f36b'];
- const halfSpan=HIGHWAY_SPAN*.5-4;
+ const carVariants=['auto','taxi','sedan','suv','auto','pickup'];
+ const spanMin=HIGHWAY_LEFT_X+4,spanMax=HIGHWAY_RIGHT_X-2;
  for(let i=0;i<12;i++){
   const dir=i%2===0?1:-1;
-  const isBus=i%3===0;
-  const v=makeVehicle(isBus,palette[i%palette.length]);
-  v.position.set(-halfSpan+i*(halfSpan*2/12),.032,ROAD_Z+(dir>0?.36:-.36));
+  const isBus=i%4===0;
+  const v=makeVehicle(isBus,palette[i%palette.length],carVariants[i%carVariants.length]);
+  v.position.set(spanMin+i*((spanMax-spanMin)/12),.032,ROAD_Z+(dir>0?.36:-.36));
   if(dir<0)v.rotation.y=Math.PI;
   v.visible=i<2;
   trafficGroup.add(v);
@@ -518,8 +670,9 @@ function findRoadPath(startKey,endKey){
    const nk=key(b.c+dc,b.r+dr),nb=state.buildings.get(nk);
    if(!isDrivableRoad(nb)||visited.has(nk))continue;
    const load=roadTraffic.get(nk)?.ratio||0;
+   const hasCrash=trafficCrashes.some(cr=>cr.key===nk);
    const jCost=!nb.hasSignal&&nb.id!=='roundabout'&&roadNeighborCount(nb.c,nb.r)>=3?.85:nb.hasSignal?.15:0;
-   const wCost=(nb.status==='damaged'?2.2:0)+load*2.4+jCost;
+   const wCost=(nb.status==='damaged'?2.2:0)+load*2.4+jCost+(hasCrash?14:0);
    const nd=d+1+wCost;
    if(nd<(dist.get(nk)??Infinity)){dist.set(nk,nd);prev.set(nk,cur);queue.push([nk,nd])}
   }
@@ -529,8 +682,200 @@ function findRoadPath(startKey,endKey){
  while(cur){path.unshift(cur);if(cur===startKey)break;cur=prev.get(cur)}
  return path.length>=2?path:null;
 }
-function pickCityCarTrip(forceStartKey=null){
- const roadKeys=[],origins=[],destinations=[];
+let lastCarSpawnAt=0,lastCrashAt=0;
+function isSpawnPointClear(x,z,roadKey){
+ for(const c of cityCars){
+  if(Math.hypot(c.x-x,c.z-z)<1.25)return false;
+ }
+ for(const hv of highwayVehicles){
+  if(!hv.mesh.visible)continue;
+  if(Math.hypot(hv.mesh.position.x-x,hv.mesh.position.z-z)<1.35)return false;
+ }
+ if(roadKey&&(roadTraffic.get(roadKey)?.waiting||0)>=2)return false;
+ return true;
+}
+function createCrashMarker(x,z){
+ const gy=terrainHeight(x,z)+.04;
+ const g=new THREE.Group();
+ g.position.set(x,gy,z);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.34,.44,20),new THREE.MeshBasicMaterial({color:'#ff5c5c',transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
+ ring.rotation.x=-Math.PI/2;g.add(ring);
+ const coneA=new THREE.Mesh(new THREE.ConeGeometry(.075,.19,8),mat('#ff8c3a',.4));
+ coneA.position.set(-.22,.1,.18);g.add(coneA);
+ const coneB=coneA.clone();coneB.position.set(.22,.1,-.18);g.add(coneB);
+ const beacon=new THREE.Mesh(new THREE.OctahedronGeometry(.14,0),new THREE.MeshStandardMaterial({color:'#ff5c42',emissive:'#ff422e',emissiveIntensity:1.1,roughness:.25}));
+ beacon.position.y=.72;g.add(beacon);
+ const hitBox=new THREE.Mesh(new THREE.BoxGeometry(.95,.95,.95),new THREE.MeshBasicMaterial({visible:false}));
+ hitBox.position.y=.45;g.add(hitBox);
+ g.userData={ring,beacon};
+ return g;
+}
+function spawnTrafficCrash(x,z,roadKey,reason,carA,carB){
+ if(!crashGroup||trafficCrashes.length>=2)return null;
+ const id=`crash-${Date.now()}-${Math.floor(Math.random()*999)}`;
+ const b=roadKey?state.buildings.get(roadKey):null;
+ const c=b?b.c:Math.round(x/TILE+HALF),r=b?b.r:Math.round(z/TILE+HALF);
+ const marker=createCrashMarker(x,z);
+ marker.userData.crashId=id;
+ marker.traverse(o=>{o.userData.crashId=id});
+ crashGroup.add(marker);
+ const wrecks=[];
+ for(const [idx,car] of [[0,carA],[1,carB]]){
+  if(!car)continue;
+  const ci=cityCars.indexOf(car);
+  if(ci>=0)cityCars.splice(ci,1);
+  const sign=idx===0?-1:1;
+  car.mesh.position.set(x+sign*.19,Math.max(.035,terrainHeight(x,z)+.035),z+sign*.08);
+  car.mesh.rotation.y=(car.angle||0)+sign*.42;
+  wrecks.push(car.mesh);
+ }
+ if(!wrecks.length){
+  const m=makeVehicle(false,'#e98c64','sedan');
+  m.scale.setScalar(.74);
+  m.position.set(x,Math.max(.035,terrainHeight(x,z)+.035),z);
+  m.rotation.y=.55;
+  trafficGroup?.add(m);
+  wrecks.push(m);
+ }
+ const crash={id,key:roadKey||key(c,r),c,r,x,z,reason,marker,wrecks,createdAt:performance.now()};
+ trafficCrashes.push(crash);
+ lastCrashAt=performance.now();
+ playSfx('damage');playSfx('horn');
+ toast(`🚨 Traffic crash at (${c+1}, ${r+1})! Click the flashing beacon to dispatch tow crew.`);
+ return crash;
+}
+function resolveTrafficCrash(crashId,addSignal=false){
+ const idx=trafficCrashes.findIndex(c=>c.id===crashId);
+ if(idx<0)return false;
+ const crash=trafficCrashes[idx];
+ const s=getStats();
+ const hasFire=(s.counts.fire||0)>0;
+ const towCost=hasFire?0:150;
+ const road=state.buildings.get(crash.key);
+ if(addSignal&&road&&isDrivableRoad(road)&&road.id!=='roundabout'&&!road.hasSignal){
+  const totalCost=towCost+350;
+  if(state.money<totalCost){playSfx('error');toast(`Need ₹${totalCost} to clear crash & install signal`);return false}
+  state.money-=towCost;
+  placeBuilding('signal',road.c,road.r,false);
+ }else{
+  if(state.money<towCost){playSfx('error');toast(`Need ₹${towCost} for tow dispatch`);return false}
+  if(towCost>0)state.money-=towCost;
+ }
+ if(crash.marker)crashGroup?.remove(crash.marker);
+ for(const w of crash.wrecks)trafficGroup?.remove(w);
+ trafficCrashes.splice(idx,1);
+ if(road&&road.status==='damaged')setBuildingStatus(road,'operational');
+ if(road)road.wear=Math.max(0,(road.wear||0)-35);
+ state.trust=Math.min(100,state.trust+2);
+ playSfx('repair');playSfx('coin');
+ updateUI();
+ toast(addSignal?'🚓 Crash cleared & Traffic Signal installed!':'🚓 Tow crew cleared crash · Traffic moving!');
+ return true;
+}
+function showCrashModal(crash){
+ if(!crash)return;
+ const s=getStats();
+ const hasFire=(s.counts.fire||0)>0;
+ const towCost=hasFire?0:150;
+ const road=state.buildings.get(crash.key);
+ const canAddSignal=Boolean(road&&isDrivableRoad(road)&&road.id!=='roundabout'&&!road.hasSignal);
+ const actions=[];
+ actions.push({label:hasFire?'🚓 DISPATCH RESCUE · FREE (FIRE STN)':`🚓 DISPATCH TOW · ₹ ${towCost}`,primary:true,run:()=>resolveTrafficCrash(crash.id,false)});
+ if(canAddSignal){
+  actions.push({label:`🚦 CLEAR + ADD SIGNAL · ₹ ${towCost+350}`,run:()=>resolveTrafficCrash(crash.id,true)});
+ }
+ actions.unshift({label:'LATER'});
+ openModal(`🚨 TRAFFIC CRASH // TILE (${crash.c+1}, ${crash.r+1})`,`
+  <div class="disaster-result">
+   <small>INCIDENT REPORT</small><br>
+   <strong>COLLISION</strong>
+   <p>${crash.reason}</p>
+  </div>
+  <p>Other vehicles are queuing behind this lane blockage. Dispatch a tow truck to clear the wreckage${hasFire?' (<b>FREE</b> thanks to your Fire Station!)':''} or install a 🚦 Traffic Signal to prevent repeat crashes.</p>
+ `,actions);
+}
+function crashAtPointer(e){
+ if(!crashGroup||!trafficCrashes.length)return null;
+ const rect=renderer.domElement.getBoundingClientRect();
+ mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
+ mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
+ raycaster.setFromCamera(mouse,camera);
+ const hits=raycaster.intersectObjects(crashGroup.children,true);
+ for(const h of hits){
+  const cid=h.object?.userData?.crashId;
+  if(cid){const found=trafficCrashes.find(c=>c.id===cid);if(found)return found}
+ }
+ return null;
+}
+function lerpAngle(a,b,t){
+ const d=((b-a+Math.PI*3)%(Math.PI*2))-Math.PI;
+ return a+d*t;
+}
+function getHighwayEntryKeys(){
+ const res=[];
+ for(const [k,b] of state.buildings){
+  if(isDrivableRoad(b)&&b.r===CHUNK_SIZE-1)res.push(k);
+ }
+ return res;
+}
+function buildCarWaypoints(roadPath,enterHwy=false,exitHwy=false){
+ if(!roadPath||!roadPath.length||(roadPath.length<2&&!enterHwy&&!exitHwy))return null;
+ const pts=[];
+ const firstB=state.buildings.get(roadPath[0]);
+ const lastB=state.buildings.get(roadPath[roadPath.length-1]);
+ if(!firstB||!lastB)return null;
+ if(enterHwy&&firstB.r===CHUNK_SIZE-1){
+  const pE=worldPos(firstB.c,firstB.r);
+  const enterDir=Math.random()<.5?1:-1;
+  const hwyZ=ROAD_Z+(enterDir>0?.36:-.36);
+  pts.push({x:pE.x-enterDir*(8.5+Math.random()*5.5),z:hwyZ,key:roadPath[0],hwy:true});
+  pts.push({x:pE.x-enterDir*.35,z:hwyZ,key:roadPath[0],hwy:true});
+  pts.push({x:pE.x+.17,z:ROAD_FRONT_EDGE+.08,key:roadPath[0],hwy:false});
+ }
+ if(roadPath.length===1){
+  const p=worldPos(firstB.c,firstB.r);
+  pts.push({x:p.x+(exitHwy?-.17:.17),z:p.z,key:roadPath[0],hwy:false});
+ }else{
+  for(let i=0;i<roadPath.length;i++){
+   const k=roadPath[i],b=state.buildings.get(k);
+   if(!b)continue;
+   const p=worldPos(b.c,b.r);
+   const prevB=i>0?state.buildings.get(roadPath[i-1]):null;
+   const nextB=i<roadPath.length-1?state.buildings.get(roadPath[i+1]):null;
+   if(prevB&&nextB){
+    const pPrev=worldPos(prevB.c,prevB.r),pNext=worldPos(nextB.c,nextB.r);
+    const dx1=p.x-pPrev.x,dz1=p.z-pPrev.z,l1=Math.hypot(dx1,dz1)||1,ux1=dx1/l1,uz1=dz1/l1;
+    const dx2=pNext.x-p.x,dz2=pNext.z-p.z,l2=Math.hypot(dx2,dz2)||1,ux2=dx2/l2,uz2=dz2/l2;
+    const dot=ux1*ux2+uz1*uz2;
+    if(dot<.5){
+     pts.push({x:p.x-ux1*.26-uz1*.17,z:p.z-uz1*.26+ux1*.17,key:k,hwy:false});
+     pts.push({x:p.x+ux2*.26-uz2*.17,z:p.z+uz2*.26+ux2*.17,key:k,hwy:false});
+    }else{
+     pts.push({x:p.x-uz1*.17,z:p.z+ux1*.17,key:k,hwy:false});
+    }
+   }else if(nextB){
+    const pNext=worldPos(nextB.c,nextB.r);
+    const dx=pNext.x-p.x,dz=pNext.z-p.z,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l;
+    pts.push({x:p.x-uz*.17,z:p.z+ux*.17,key:k,hwy:false});
+   }else if(prevB){
+    const pPrev=worldPos(prevB.c,prevB.r);
+    const dx=p.x-pPrev.x,dz=p.z-pPrev.z,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l;
+    pts.push({x:p.x-uz*.17,z:p.z+ux*.17,key:k,hwy:false});
+   }
+  }
+ }
+ if(exitHwy&&lastB.r===CHUNK_SIZE-1){
+  const pE=worldPos(lastB.c,lastB.r);
+  const exitDir=Math.random()<.5?1:-1;
+  const hwyZ=ROAD_Z+(exitDir>0?.36:-.36);
+  pts.push({x:pE.x-.17,z:ROAD_FRONT_EDGE+.08,key:roadPath[roadPath.length-1],hwy:false});
+  pts.push({x:pE.x+exitDir*.35,z:hwyZ,key:roadPath[roadPath.length-1],hwy:true});
+  pts.push({x:pE.x+exitDir*(9.5+Math.random()*5.5),z:hwyZ,key:roadPath[roadPath.length-1],hwy:true});
+ }
+ return pts.length>=2?pts:null;
+}
+function pickCityCarTrip(forceStartKey=null,mode='auto'){
+ const roadKeys=[],origins=[],destinations=[],entries=getHighwayEntryKeys();
  for(const [k,b] of state.buildings){
   if(!isDrivableRoad(b))continue;
   roadKeys.push(k);
@@ -545,41 +890,55 @@ function pickCityCarTrip(forceStartKey=null){
   if(nearDest)destinations.push(k);
  }
  if(roadKeys.length<2)return null;
- const startPool=forceStartKey&&isDrivableRoad(state.buildings.get(forceStartKey))?[forceStartKey]:(origins.length?origins:roadKeys);
+ if(mode==='exit'&&entries.length&&forceStartKey&&isDrivableRoad(state.buildings.get(forceStartKey))){
+  const shuffled=entries.slice().sort(()=>Math.random()-.5);
+  for(const eKey of shuffled){
+   if(eKey===forceStartKey)return{path:[forceStartKey],enterHwy:false,exitHwy:true};
+   const p=findRoadPath(forceStartKey,eKey);
+   if(p&&p.length>=2)return{path:p,enterHwy:false,exitHwy:true};
+  }
+ }
+ const enterFromHwy=!forceStartKey&&entries.length>0&&(mode==='enter'||Math.random()<.55);
+ const startPool=forceStartKey&&isDrivableRoad(state.buildings.get(forceStartKey))?[forceStartKey]:(enterFromHwy?entries:(origins.length?origins:roadKeys));
  const destPool=destinations.length?destinations:roadKeys;
- for(let tries=0;tries<8;tries++){
+ for(let tries=0;tries<10;tries++){
   const sKey=startPool[Math.floor(Math.random()*startPool.length)];
   const eKey=destPool[Math.floor(Math.random()*destPool.length)];
   if(eKey===sKey)continue;
   const p=findRoadPath(sKey,eKey);
-  if(p&&p.length>=2)return p;
+  if(p&&p.length>=2)return{path:p,enterHwy:enterFromHwy,exitHwy:false};
  }
  const sKey=startPool[0],bS=state.buildings.get(sKey);
  if(bS){
   for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){
    const nk=key(bS.c+dc,bS.r+dr);
-   if(isDrivableRoad(state.buildings.get(nk)))return [sKey,nk];
+   if(isDrivableRoad(state.buildings.get(nk)))return{path:[sKey,nk],enterHwy:enterFromHwy,exitHwy:false};
   }
  }
  return null;
 }
 function spawnCityCar(trip){
- if(!trafficGroup||!trip||trip.length<2)return;
+ if(!trafficGroup||!trip)return;
+ const pts=buildCarWaypoints(trip.path,trip.enterHwy,trip.exitHwy);
+ if(!pts||pts.length<2)return;
+ const p0=pts[0],p1=pts[1];
+ if(!isSpawnPointClear(p0.x,p0.z,trip.path[0]))return;
  const palette=['#f2cb57','#5de1d2','#e98c64','#eef3ee','#6eb8f5','#d7f06b','#f27a84'];
- const mesh=makeVehicle(false,palette[Math.floor(Math.random()*palette.length)]);
+ const variants=['auto','sedan','auto','taxi','suv','pickup'];
+ const mesh=makeVehicle(false,palette[Math.floor(Math.random()*palette.length)],variants[Math.floor(Math.random()*variants.length)]);
  mesh.scale.setScalar(.74);
- const b0=state.buildings.get(trip[0]),b1=state.buildings.get(trip[1]);
- const p0=worldPos(b0.c,b0.r),p1=worldPos(b1.c,b1.r);
  const dx=p1.x-p0.x,dz=p1.z-p0.z,len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len;
- mesh.position.set(p0.x-uz*.17,.035,p0.z+ux*.17);
- mesh.rotation.y=Math.atan2(-uz,ux);
+ const yaw=Math.atan2(-uz,ux);
+ mesh.position.set(p0.x,.035,p0.z);
+ mesh.rotation.y=yaw;
  trafficGroup.add(mesh);
- cityCars.push({id:Math.random(),mesh,path:trip,idx:0,prog:0,x:mesh.position.x,z:mesh.position.z,ux,uz,speed:1.95+Math.random()*.55,waiting:false,waitTime:0});
+ const topSpd=1.85+Math.random()*.5;
+ cityCars.push({id:Math.random(),mesh,path:trip.path,pts,ptIdx:0,prog:0,x:p0.x,z:p0.z,ux,uz,angle:yaw,speed:topSpd,curSpeed:trip.enterHwy?topSpd:.6,waiting:false,waitTime:0,exiting:Boolean(trip.exitHwy)});
 }
 function syncTrafficStatsAndOverlays(now,dtAccum){
  const t=now*.001;
  trafficOverlayGroup?.clear();
- let jammedCount=0,signalCount=0,roundaboutCount=0,unsignaledBusy=0,damagedRoads=0,worstJam=null,worstRatio=0,totalLoad=0,roadTiles=0;
+ let jammedCount=0,signalCount=0,roundaboutCount=0,unsignaledBusy=0,damagedRoads=0,worstJam=null,worstRatio=0,roadTiles=0;
  for(const [k,b] of state.buildings){
   if(!isDrivableRoad(b))continue;
   roadTiles++;
@@ -588,53 +947,64 @@ function syncTrafficStatsAndOverlays(now,dtAccum){
   if(b.status==='damaged')damagedRoads++;
   const deg=roadNeighborCount(b.c,b.r);
   const info=roadTraffic.get(k)||{cars:0,waiting:0,waitSum:0};
-  const cap=b.id==='roundabout'?4.8:b.hasSignal?3.4:deg>=3?1.5:2.5;
-  const ratio=Math.min(1.6,(info.cars+info.waiting*1.35)/cap);
+  const cap=b.id==='roundabout'?5.6:b.hasSignal?4.2:deg>=3?2.4:3.2;
+  const effectiveLoad=info.cars+info.waiting*.4;
+  const ratio=Math.min(1.6,effectiveLoad/cap);
   info.ratio=ratio;
   roadTraffic.set(k,info);
-  totalLoad+=Math.min(1,ratio);
-  if(ratio>.75||info.waiting>=2){
+  const isClogged=info.cars>=3&&(ratio>=.98||info.waiting>=3);
+  if(isClogged){
    jammedCount++;
    if(deg>=3&&!b.hasSignal&&b.id!=='roundabout')unsignaledBusy++;
    if(ratio>worstRatio){worstRatio=ratio;worstJam={c:b.c,r:b.r,ratio,unsignaled:deg>=3&&!b.hasSignal&&b.id!=='roundabout'}}
    if(!activeDisaster&&b.status==='operational'){
-    b.wear=Math.min(100,(b.wear||0)+dtAccum*5.2);
+    const wearRate=1.45*(1+(b.waterDepth||0)*1.2);
+    b.wear=Math.min(100,(b.wear||0)+dtAccum*wearRate);
     if(b.wear>=100){
      setBuildingStatus(b,'damaged','quake');
      playSfx('damage');
-     toast(`⚠ Gridlock wore down road (${b.c+1}, ${b.r+1}) — repair & add signals/bypasses!`);
+     toast(`⚠ Heavy gridlock wore down road (${b.c+1}, ${b.r+1}) — add signals or bypass roads!`);
     }
    }
   }else if(b.status==='operational'&&(b.wear||0)>0){
-   b.wear=Math.max(0,b.wear-dtAccum*1.2);
+   b.wear=Math.max(0,b.wear-dtAccum*2.5);
   }
-  if(trafficOverlayGroup&&(ratio>.48||b.status==='damaged'||(b.wear||0)>60)){
+  if(trafficOverlayGroup&&(ratio>=.7||b.status==='damaged'||(b.wear||0)>=40)){
    const wp=worldPos(b.c,b.r),gy=terrainHeight(wp.x,wp.z)+.042;
-   const isRed=ratio>=.8||b.status==='damaged';
-   const pad=new THREE.Mesh(new THREE.BoxGeometry(TILE*.86,.018,TILE*.86),new THREE.MeshBasicMaterial({color:isRed?'#ff5964':'#f3c65d',transparent:true,opacity:isRed?(.28+Math.sin(t*7)*.1):.22,depthWrite:false}));
+   const isRed=isClogged||b.status==='damaged'||(b.wear||0)>=75;
+   const pad=new THREE.Mesh(new THREE.BoxGeometry(TILE*.86,.018,TILE*.86),new THREE.MeshBasicMaterial({color:isRed?'#ff5964':'#f3c65d',transparent:true,opacity:isRed?(.26+Math.sin(t*7)*.1):.18,depthWrite:false}));
    pad.position.set(wp.x,gy,wp.z);
    trafficOverlayGroup.add(pad);
   }
  }
  let waitingCars=0;
  for(const car of cityCars)if(car.waiting)waitingCars++;
- const waitPenalty=cityCars.length?(waitingCars/cityCars.length)*38:0;
- const jamPenalty=roadTiles?(jammedCount/Math.max(1,roadTiles))*42:0;
- const junctionPenalty=unsignaledBusy*8+damagedRoads*9;
- const flow=roadTiles?Math.round(Math.max(12,Math.min(100,100-waitPenalty-jamPenalty-junctionPenalty))):100;
+ const waitPenalty=cityCars.length?(waitingCars/cityCars.length)*32:0;
+ const jamPenalty=roadTiles?(jammedCount/Math.max(1,roadTiles))*44:0;
+ const junctionPenalty=unsignaledBusy*6+damagedRoads*9;
+ const flow=roadTiles?Math.round(Math.max(15,Math.min(100,100-waitPenalty-jamPenalty-junctionPenalty))):100;
  cachedTrafficStats={flow,jammedCount,signalCount,roundaboutCount,activeCars:cityCars.length,worstJam,unsignaledBusy,damagedRoads};
  const tv=$('#traffic-value'),tb=$('#traffic-bar');
  if(tv)tv.textContent=`${flow}%`;
  if(tb){tb.style.width=`${flow}%`;const wrap=tb.parentElement;if(wrap){wrap.classList.toggle('warn',flow<75&&flow>=45);wrap.classList.toggle('jam',flow<45)}}
  const ai=$('#ai-message');
- if(ai&&!activeDisaster){
+ const hasUrgentAlert=[...state.buildings.values()].some(b=>b.status!=='destroyed'&&((isDrivableRoad(b)&&(b.waterDepth||0)>=.18&&!b.isDrained)||(b.status==='operational'&&((b.powerUse>0&&!b.hasPower)||(b.waterUse>0&&!b.hasWater)))));
+ const aiBtn=$('#ai-more');
+ if(trafficCrashes.length>0&&!activeDisaster){
+  const cr=trafficCrashes[0];
+  if(ai)ai.textContent=`🚨 CRASH at (${cr.c+1}, ${cr.r+1}) — ${cr.reason}! Click the flashing beacon or clear it now.`;
+  if(aiBtn)aiBtn.textContent='🚓 RESOLVE CRASH →';
+ }else if(aiBtn){
+  aiBtn.textContent='VIEW AI INSIGHT →';
+ }
+ if(ai&&!activeDisaster&&!hasUrgentAlert&&!trafficCrashes.length){
   if(state.buildings.size===0){
    ai.textContent='Your city is empty! Connect roads from the highway, then place homes, parks, or markets to raise City Value and attract visitors.';
   }else if(worstJam&&flow<65){
    ai.textContent=worstJam.unsignaled?`Bottleneck at junction (${worstJam.c+1},${worstJam.r+1})! Install a 🚦 Traffic Signal, ⭕ Roundabout, or parallel bypass road.`:`Heavy congestion near (${worstJam.c+1},${worstJam.r+1})! Add parallel roads or loops to split traffic.`;
   }else if(damagedRoads>0){
    ai.textContent=`${damagedRoads} road segment(s) damaged by wear/disasters. Click worn red roads to repair and restore traffic speed.`;
-  }else if(roadTiles>=3&&cityCars.length>=4){
+  }else if(roadTiles>=3&&cityCars.length>=3){
    ai.textContent=`Traffic flowing smoothly (${flow}%). ${signalCount} signal(s) & ${roundaboutCount} roundabout(s) keeping trade brisk!`;
   }
  }
@@ -652,92 +1022,174 @@ function updateCityTraffic(dt,now){
   if(b.id==='intel'||b.id==='model:intel-office')intelCount++;
   if(b.id==='hotel')hotelCount++;
  }
- const desired=roadCount>=2&&(state.population>0||cityVal>0)?Math.min(36,Math.max(state.population>0?1:0,Math.round(state.residents/14+state.visitors/8+marketCount*3+intelCount*3+hotelCount*2+cityVal/520))):0;
- while(cityCars.length>desired){const c=cityCars.pop();trafficGroup.remove(c.mesh)}
- if(cityCars.length<desired&&Math.random()<.28){
-  const trip=pickCityCarTrip();
+ const rawDemand=state.residents/24+state.visitors/18+marketCount*1.4+intelCount*1.5+hotelCount*1.1+cityVal/950;
+ const desired=roadCount>=2&&(state.population>0||cityVal>0)?Math.min(26,Math.max(state.population>0||cityVal>80?1:0,Math.round(rawDemand))):0;
+ while(cityCars.length>desired+6){const c=cityCars.pop();trafficGroup.remove(c.mesh)}
+ if(cityCars.length<desired&&now-lastCarSpawnAt>950){
+  lastCarSpawnAt=now;
+  const trip=pickCityCarTrip(null,'enter');
   if(trip)spawnCityCar(trip);
  }
  for(const info of roadTraffic.values()){info.cars=0;info.waiting=0;info.waitSum=0}
  for(let i=cityCars.length-1;i>=0;i--){
   const car=cityCars[i];
-  const kA=car.path[car.idx],kB=car.path[car.idx+1];
-  const bA=state.buildings.get(kA),bB=state.buildings.get(kB);
-  if(!isDrivableRoad(bA)||!isDrivableRoad(bB)){
-   const nextTrip=pickCityCarTrip(isDrivableRoad(bA)?kA:null);
-   if(nextTrip){car.path=nextTrip;car.idx=0;car.prog=0}
+  const pA=car.pts[car.ptIdx],pB=car.pts[car.ptIdx+1];
+  if(!pA||!pB){trafficGroup.remove(car.mesh);cityCars.splice(i,1);continue}
+  const bA=pA.key?state.buildings.get(pA.key):null;
+  const bB=pB.key?state.buildings.get(pB.key):null;
+  if((!pA.hwy&&!isDrivableRoad(bA))||(!pB.hwy&&!isDrivableRoad(bB))){
+   const fallback=isDrivableRoad(bA)?pickCityCarTrip(pA.key):pickCityCarTrip(null,'enter');
+   const newPts=fallback?buildCarWaypoints(fallback.path,fallback.enterHwy,fallback.exitHwy):null;
+   if(newPts){car.path=fallback.path;car.pts=newPts;car.ptIdx=0;car.prog=0;car.exiting=Boolean(fallback.exitHwy)}
    else{trafficGroup.remove(car.mesh);cityCars.splice(i,1)}
    continue;
   }
-  const pA=worldPos(bA.c,bA.r),pB=worldPos(bB.c,bB.r);
-  const dx=pB.x-pA.x,dz=pB.z-pA.z,segLen=Math.hypot(dx,dz)||TILE,ux=dx/segLen,uz=dz/segLen;
+  const dx=pB.x-pA.x,dz=pB.z-pA.z,segLen=Math.hypot(dx,dz)||.5,ux=dx/segLen,uz=dz/segLen;
   car.ux=ux;car.uz=uz;
-  const cx=pA.x+dx*car.prog-uz*.17,cz=pA.z+dz*car.prog+ux*.17;
+  const cx=pA.x+dx*car.prog,cz=pA.z+dz*car.prog;
   car.x=cx;car.z=cz;
 
   let blocked=false;
-  for(let j=0;j<cityCars.length;j++){
-   if(i===j)continue;
-   const o=cityCars[j];
-   const dot=ux*o.ux+uz*o.uz;
-   if(dot<.45)continue;
-   const ox=o.x-cx,oz=o.z-cz,fwd=ox*ux+oz*uz,lat=Math.abs(-ox*uz+oz*ux);
-   if(fwd>.02&&fwd<.56&&lat<.28){blocked=true;break}
+  for(const cr of trafficCrashes){
+   const ox=cr.x-cx,oz=cr.z-cz,fwd=ox*ux+oz*uz,distCr=Math.hypot(ox,oz);
+   if(distCr<.78&&fwd>-.04){blocked=true;break}
   }
-  if(!blocked&&bB.hasSignal&&car.prog>=.34&&car.prog<=.72){
-   const ph=getSignalPhase(bB,tSec);
-   const isNS=Math.abs(uz)>=Math.abs(ux);
-   if((isNS?ph.ns:ph.ew)!=='green')blocked=true;
-  }
-  if(!blocked&&!bB.hasSignal&&bB.id!=='roundabout'&&roadNeighborCount(bB.c,bB.r)>=3&&car.prog>=.4&&car.prog<=.82){
+  if(!blocked){
    for(let j=0;j<cityCars.length;j++){
     if(i===j)continue;
     const o=cityCars[j];
-    const dToJunc=Math.hypot(o.x-pB.x,o.z-pB.z);
-    if(dToJunc<.78){
-     const dot=ux*o.ux+uz*o.uz;
-     if(dot<.35&&(o.id<car.id||!o.waiting)){blocked=true;break}
+    const ox=o.x-cx,oz=o.z-cz,distO=Math.hypot(ox,oz),fwd=ox*ux+oz*uz,lat=Math.abs(-ox*uz+oz*ux);
+    const dot=ux*o.ux+uz*o.uz;
+    if(distO<.46&&fwd>-.02&&(o.waiting||o.id<car.id)){blocked=true;break}
+    if(dot>=.35&&fwd>.02&&fwd<.68&&lat<.32){blocked=true;break}
+   }
+  }
+  if(!blocked&&(pA.hwy||pB.hwy)){
+   for(const hv of highwayVehicles){
+    if(!hv.mesh.visible)continue;
+    const hx=hv.mesh.position.x-cx,hz=hv.mesh.position.z-cz;
+    if(Math.hypot(hx,hz)<.82&&(hx*ux+hz*uz)>-.05){blocked=true;break}
+   }
+  }
+  if(!blocked&&!pB.hwy&&bB&&bB.hasSignal&&pB.key!==pA.key){
+   const distToCenter=Math.hypot(worldPos(bB.c,bB.r).x-cx,worldPos(bB.c,bB.r).z-cz);
+   if(distToCenter<.72&&distToCenter>.28){
+    const ph=getSignalPhase(bB,tSec);
+    const isNS=Math.abs(uz)>=Math.abs(ux);
+    if((isNS?ph.ns:ph.ew)!=='green'){blocked=true;car._signalWait=true}
+   }
+  }
+  if(!blocked&&!pB.hwy&&bB&&!bB.hasSignal&&bB.id!=='roundabout'&&pB.key!==pA.key&&roadNeighborCount(bB.c,bB.r)>=3){
+   const pCenter=worldPos(bB.c,bB.r),distToCenter=Math.hypot(pCenter.x-cx,pCenter.z-cz);
+   if(distToCenter<.75&&distToCenter>.3){
+    for(let j=0;j<cityCars.length;j++){
+     if(i===j)continue;
+     const o=cityCars[j];
+     if(Math.hypot(o.x-pCenter.x,o.z-pCenter.z)<.76){
+      const dot=ux*o.ux+uz*o.uz;
+      if(dot<.35&&(o.id<car.id||!o.waiting)){blocked=true;break}
+     }
     }
    }
   }
 
   car.waiting=blocked;
   if(blocked){
-   car.waitTime+=dt;
-   if(car.waitTime>2.6&&Math.random()<dt*.25)playSfx('horn');
+   car.waitTime+=dt*(car._signalWait?.22:1);
+   car._signalWait=false;
+   car.curSpeed=Math.max(0,(car.curSpeed??car.speed)-dt*7.5);
+   if(car.waitTime>5.5&&Math.random()<dt*.09)playSfx('horn');
+   if(car.waitTime>26&&!activeDisaster&&trafficCrashes.length===0&&cityCars.length>=5&&now-lastCrashAt>85000){
+    const roadB=bB||bA;
+    if(roadB&&isDrivableRoad(roadB)){
+     const isDamaged=roadB.status==='damaged';
+     const isDeepFlood=(roadB.waterDepth||0)>=.34;
+     const deg=roadNeighborCount(roadB.c,roadB.r);
+     const rCars=roadTraffic.get(key(roadB.c,roadB.r))?.cars||0;
+     const isBusyUnsignaled=!roadB.hasSignal&&roadB.id!=='roundabout'&&deg>=3&&rCars>=3;
+     if(isDamaged||isDeepFlood||isBusyUnsignaled){
+      const reason=isDamaged?'Broken potholed road hazard':isDeepFlood?'Waterlogged monsoon road hazard':'Unsignaled chowk bottleneck';
+      const nearby=cityCars.find((o,oj)=>oj!==i&&Math.hypot(o.x-cx,o.z-cz)<.9);
+      spawnTrafficCrash(cx,cz,key(roadB.c,roadB.r),reason,car,nearby||null);
+      continue;
+     }
+    }
+   }
   }else{
-   car.waitTime=Math.max(0,car.waitTime-dt*1.6);
+   car._signalWait=false;
+   car.waitTime=Math.max(0,car.waitTime-dt*1.8);
    const wy=disasterWaterLevelAt(cx,cz);
-   const floodScale=wy>.1?.25:1;
-   const wearScale=bA.status==='damaged'||bB.status==='damaged'?.52:1;
-   const roundaboutBoost=bB.id==='roundabout'?1.15:1;
-   car.prog+=(car.speed*floodScale*wearScale*roundaboutBoost*dt)/segLen;
+   const floodScale=wy>.1?.25:((bA?.waterDepth||0)>.18||(bB?.waterDepth||0)>.18)?.62:1;
+   const wearScale=bA?.status==='damaged'||bB?.status==='damaged'?.55:1;
+   const roundaboutBoost=bB?.id==='roundabout'?1.15:1;
+   const hwyBoost=pA.hwy||pB.hwy?1.45:1;
+   const targetSpd=car.speed*floodScale*wearScale*roundaboutBoost*hwyBoost;
+   car.curSpeed=(car.curSpeed??targetSpd)+(targetSpd-(car.curSpeed??targetSpd))*Math.min(1,dt*4.8);
+  }
+  if(car.curSpeed>.02){
+   car.prog+=(car.curSpeed*dt)/segLen;
    while(car.prog>=1){
-    car.prog-=1;
-    car.idx++;
-    if(car.idx>=car.path.length-1){
-     const nextTrip=pickCityCarTrip(car.path[car.path.length-1]);
-     if(nextTrip){car.path=nextTrip;car.idx=0;car.prog=0}
-     else car.idx=0;
+    const leftover=(car.prog-1)*segLen;
+    car.ptIdx++;
+    if(car.ptIdx>=car.pts.length-1){
+     if(car.exiting){
+      trafficGroup.remove(car.mesh);cityCars.splice(i,1);break;
+     }
+     const wantExit=cityCars.length>desired||Math.random()<.42;
+     const lastRoadKey=car.path[car.path.length-1];
+     const nextTrip=wantExit?pickCityCarTrip(lastRoadKey,'exit'):pickCityCarTrip(lastRoadKey,'city');
+     const nextPts=nextTrip?buildCarWaypoints(nextTrip.path,nextTrip.enterHwy,nextTrip.exitHwy):null;
+     if(nextPts){
+      car.path=nextTrip.path;car.pts=nextPts;car.ptIdx=0;car.prog=0;car.exiting=Boolean(nextTrip.exitHwy);
+     }else{
+      trafficGroup.remove(car.mesh);cityCars.splice(i,1);
+     }
      break;
+    }
+    const nA=car.pts[car.ptIdx],nB=car.pts[car.ptIdx+1];
+    const nLen=Math.hypot(nB.x-nA.x,nB.z-nA.z)||.5;
+    car.prog=Math.min(.95,leftover/nLen);
+   }
+   if(!cityCars[i])continue;
+  }
+
+  const fA=car.pts[car.ptIdx],fB=car.pts[car.ptIdx+1];
+  const fDx=fB?fB.x-fA.x:ux,fDz=fB?fB.z-fA.z:uz,fLen=Math.hypot(fDx,fDz)||1;
+  const fUx=fDx/fLen,fUz=fDz/fLen;
+  const fx=fA.x+fDx*car.prog,fz=fA.z+fDz*car.prog;
+  car.x=fx;car.z=fz;
+  const targetYaw=Math.atan2(-fUz,fUx);
+  car.angle=lerpAngle(car.angle??targetYaw,targetYaw,Math.min(1,dt*10.5));
+  const onHwy=Boolean(fA?.hwy||fB?.hwy);
+  const gy=(onHwy?.032:terrainHeight(fx,fz))+.035;
+  car.mesh.position.set(fx,gy,fz);
+  car.mesh.rotation.y=car.angle;
+
+  if(!onHwy&&fA?.key){
+   const curKey=(car.prog>.5&&fB?.key)?fB.key:fA.key;
+   let info=roadTraffic.get(curKey);
+   if(!info){info={cars:0,waiting:0,waitSum:0,ratio:0};roadTraffic.set(curKey,info)}
+   info.cars++;
+   if(car.waiting){info.waiting++;info.waitSum+=car.waitTime}
+  }
+ }
+  if(trafficCrashes.length&&crashGroup){
+   for(const cr of trafficCrashes){
+    if(cr.marker?.userData?.beacon){
+     cr.marker.userData.beacon.position.y=.72+Math.sin(tSec*5)*.08;
+     cr.marker.userData.beacon.rotation.y=tSec*3;
+    }
+    if(cr.marker?.userData?.ring){
+     const pulse=1+Math.sin(tSec*7)*.15;
+     cr.marker.userData.ring.scale.setScalar(pulse);
     }
    }
   }
-
-  const gy=terrainHeight(cx,cz)+.035;
-  car.mesh.position.set(cx,gy,cz);
-  car.mesh.rotation.y=Math.atan2(-uz,ux);
-  const curKey=car.prog>.5?kB:kA;
-  let info=roadTraffic.get(curKey);
-  if(!info){info={cars:0,waiting:0,waitSum:0,ratio:0};roadTraffic.set(curKey,info)}
-  info.cars++;
-  if(car.waiting){info.waiting++;info.waitSum+=car.waitTime}
- }
- if(now-lastTrafficOverlaySync>=350){
-  const dtSync=lastTrafficOverlaySync?Math.min(1,(now-lastTrafficOverlaySync)/1000):.35;
-  lastTrafficOverlaySync=now;
-  syncTrafficStatsAndOverlays(now,dtSync);
- }
+  if(now-lastTrafficOverlaySync>=350){
+   const dtSync=lastTrafficOverlaySync?Math.min(1,(now-lastTrafficOverlaySync)/1000):.35;
+   lastTrafficOverlaySync=now;
+   syncTrafficStatsAndOverlays(now,dtSync);
+  }
 }
 function updateHighwayTraffic(now){
  if(!lastTrafficFrame){lastTrafficFrame=now;return}
@@ -747,13 +1199,22 @@ function updateHighwayTraffic(now){
   let cityVal=0;
   for(const b of state.buildings.values())cityVal+=getBuildingCityValue(b);
   const activeCount=Math.min(highwayVehicles.length,Math.max(2,2+Math.floor(state.population/30)+Math.floor(cityVal/320)));
-  const limit=HIGHWAY_SPAN*.5-2,t=now*.001;
+  const minHwy=HIGHWAY_LEFT_X+2,maxHwy=HIGHWAY_RIGHT_X-1.4,t=now*.001;
   for(let idx=0;idx<highwayVehicles.length;idx++){
    const v=highwayVehicles[idx];
    v.mesh.visible=idx<activeCount;
-   const wy=disasterWaterLevelAt(v.mesh.position.x,v.mesh.position.z);
+   const vx=v.mesh.position.x,vz=v.mesh.position.z;
+   let yieldStop=false;
+   for(const c of cityCars){
+    const dx=c.x-vx,dz=Math.abs(c.z-vz);
+    if(dz<.55&&dx*v.dir>0&&dx*v.dir<1.25){yieldStop=true;break}
+   }
+   for(const cr of trafficCrashes){
+    if(Math.abs(cr.z-vz)<.65&&(cr.x-vx)*v.dir>0&&(cr.x-vx)*v.dir<1.35){yieldStop=true;break}
+   }
+   const wy=disasterWaterLevelAt(vx,vz);
    const submerged=wy>.12;
-   const speedScale=submerged?Math.max(.18,1-(wy-.12)*.75):1;
+   const speedScale=yieldStop?0:submerged?Math.max(.18,1-(wy-.12)*.75):1;
    v.mesh.position.x+=v.dir*v.speed*speedScale*dt;
    if(submerged){
     v.mesh.position.y=Math.max(.032,wy-.08+Math.sin(t*7+v.mesh.position.x)*.03);
@@ -764,16 +1225,16 @@ function updateHighwayTraffic(now){
     v.mesh.rotation.z=0;
     v.mesh.rotation.x=0;
    }
-   if(v.dir>0&&v.mesh.position.x>limit)v.mesh.position.x=-limit;
-   if(v.dir<0&&v.mesh.position.x<-limit)v.mesh.position.x=limit;
+   if(v.dir>0&&v.mesh.position.x>maxHwy)v.mesh.position.x=minHwy;
+   if(v.dir<0&&v.mesh.position.x<minHwy)v.mesh.position.x=maxHwy;
   }
  }
  updateCityTraffic(dt,now);
 }
 function makePersonMesh(variantIndex=0){
  const g=new THREE.Group();
- const shirts=['#72b043','#4d88e5','#f0c43c','#e65c5c'];
- const skins=['#f3c69f','#ebc096','#dfa87e'];
+ const shirts=['#f0a830','#3d63b8','#2f9468','#d94f4f','#f2f2ec','#c75ca8'];
+ const skins=['#d69b70','#c4875d','#e3af86'];
  const shirtMat=mat(shirts[variantIndex%shirts.length],.65);
  const skinMat=mat(skins[variantIndex%skins.length],.7);
  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.032,.036,.045,8),M.dark);
@@ -866,6 +1327,26 @@ function syncPeopleVisuals(){
   cityPeople.push({mesh,target:pickCityWalkPoint(),speed:.75+Math.random()*.55,phase:Math.random()*Math.PI*2,mode:'walk',timer:0,vx:0,vz:0,markedCasualty:false});
  }
 }
+function nearestOperationalShelter(x,z,shelters){
+ let best=null,bestDist=Infinity;
+ for(const s of shelters){
+  if(!s||s.status!=='operational')continue;
+  const wp=worldPos(s.c,s.r);
+  const d=Math.hypot(wp.x-x,wp.z-z);
+  if(d<bestDist){bestDist=d;best=s}
+ }
+ return best;
+}
+function pickHomeOrHotelOrigin(){
+ const homes=[];
+ for(const b of state.buildings.values()){
+  if(b.status==='operational'&&(b.id==='home'||b.id==='hotel'))homes.push(b);
+ }
+ if(!homes.length)return pickCityWalkPoint();
+ const h=homes[Math.floor(Math.random()*homes.length)];
+ const wp=worldPos(h.c,h.r);
+ return{x:wp.x+(Math.random()-.5)*.45,z:wp.z+(Math.random()-.5)*.45};
+}
 function updateCityPeople(now){
  if(!lastPeopleFrame){lastPeopleFrame=now;return}
  const dt=Math.min(.08,Math.max(0,(now-lastPeopleFrame)/1000));
@@ -874,6 +1355,7 @@ function updateCityPeople(now){
  const t=now*.001;
  for(let i=cityPeople.length-1;i>=0;i--){
   const p=cityPeople[i];
+  if(p.mode==='sheltered'){p.mesh.visible=false;continue}
   const groundY=Math.max(.032,terrainHeight(p.mesh.position.x,p.mesh.position.z)+.02);
   if(p.mode==='drowned'||p.mode==='fallen'){
    p.timer+=dt;
@@ -904,7 +1386,7 @@ function updateCityPeople(now){
   }
   const wy=disasterWaterLevelAt(p.mesh.position.x,p.mesh.position.z);
   const depth=wy-groundY;
-  if(depth>.13&&(p.markedCasualty||depth>.38)){
+  if(p.mode!=='evacuate'&&depth>.13&&(p.markedCasualty||depth>.38)){
    p.mode='drowning';
    p.timer=0;
    p.vx=activeDisaster?.type==='tsunami'?-2.9:(Math.random()-.5)*.6;
@@ -914,20 +1396,26 @@ function updateCityPeople(now){
   }
   const dx=p.target.x-p.mesh.position.x,dz=p.target.z-p.mesh.position.z;
   const dist=Math.hypot(dx,dz);
-  const panic=p.mode==='panic';
+  const evacuating=p.mode==='evacuate';
+  const panic=p.mode==='panic'||evacuating;
+  if(evacuating&&dist<.36){
+   p.mode='sheltered';
+   p.mesh.visible=false;
+   continue;
+  }
   if(dist<.14){
-   if(panic&&activeDisaster?.type==='tsunami')p.target={x:Math.max(-22,p.mesh.position.x-4-Math.random()*5),z:p.mesh.position.z+(Math.random()-.5)*4};
-   else p.target=pickCityWalkPoint();
+   if(p.mode==='panic'&&activeDisaster?.type==='tsunami')p.target={x:Math.max(-22,p.mesh.position.x-4-Math.random()*5),z:p.mesh.position.z+(Math.random()-.5)*4};
+   else if(!evacuating)p.target=pickCityWalkPoint();
   }else{
-   const speed=p.speed*(panic?2.05:1)*(depth>.04?.65:1);
+   const speed=p.speed*(evacuating?2.85:panic?2.05:1)*(depth>.04?.65:1);
    const step=Math.min(dist,speed*dt);
    p.mesh.position.x+=dx/dist*step;
    p.mesh.position.z+=dz/dist*step;
    p.mesh.rotation.y=Math.atan2(dx,dz);
   }
-  const freq=panic?15:9;
+  const freq=evacuating?18:panic?15:9;
   p.mesh.position.y=(depth>.04?Math.max(groundY,wy-.05):groundY)+Math.abs(Math.sin(t*freq+p.phase))*(panic?.042:.028);
-  p.mesh.rotation.z=Math.sin(t*freq+p.phase)*(panic?.13:.07);
+  p.mesh.rotation.z=Math.sin(t*freq+p.phase)*(panic?.14:.07);
  }
 }
 function rebuildTerrainMesh(){
@@ -979,6 +1467,7 @@ function scatterTileRocks(c,r){
  const k=key(c,r);
  if(rockByTile.has(k)||isTileLeveled(c,r))return;
  const p=worldPos(c,r);
+ if(p.x>shoreX(p.z)-1.4)return;
  if(Math.abs(p.z-ROAD_Z)<=ROAD_WIDTH*.5+.7)return;
  let seed=(c*73856093^r*19349663)>>>0;
  const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
@@ -996,7 +1485,12 @@ function scatterTileRocks(c,r){
   rock.rotation.set(random()*.5,random()*Math.PI,random()*.5);
   rock.castShadow=true;rock.receiveShadow=true;
   group.add(rock);
- }
+  }
+  if(random()<.36&&c%2===0){
+   const bx=p.x+(random()-.5)*(TILE*.55),bz=p.z+(random()-.5)*(TILE*.55),by=terrainHeight(bx,bz);
+   const shrub=new THREE.Mesh(new THREE.IcosahedronGeometry(.13+random()*.08,0),random()>.5?M.green:M.grass);
+   shrub.position.set(bx,by+.09,bz);shrub.scale.set(1.2,.8,1.1);shrub.castShadow=true;group.add(shrub);
+  }
  groundGroup.add(group);
  rockByTile.set(k,group);
 }
@@ -1038,18 +1532,66 @@ function levelChunk(chunkId){
  toast(`Chunk ${cx},${cz} leveled (${uneven} tiles) · −₹${cost.toLocaleString('en-IN')}`);
  return true;
 }
+let oceanMesh=null,oceanBaseY=null,oceanFoam=null;
+function createOcean(){
+ if(!waterGroup)return;
+ waterGroup.clear();
+ const seaGeo=new THREE.PlaneGeometry(130,140,44,48);
+ seaGeo.rotateX(-Math.PI/2);
+ const seaMat=new THREE.MeshStandardMaterial({color:'#1d6e91',roughness:.15,metalness:.22,transparent:true,opacity:.88,flatShading:true});
+ oceanMesh=new THREE.Mesh(seaGeo,seaMat);
+ oceanMesh.position.set(110,-.04,-14);
+ oceanMesh.receiveShadow=true;
+ waterGroup.add(oceanMesh);
+ const pos=seaGeo.attributes.position;
+ oceanBaseY=new Float32Array(pos.count);
+ for(let i=0;i<pos.count;i++){
+  const wx=110+pos.getX(i),wz=-14+pos.getZ(i);
+  const edge=Math.max(0,Math.min(1,(wx-(shoreX(wz)-1.2))/4));
+  oceanBaseY[i]=-.02+edge*.02;
+ }
+ const foamGeo=new THREE.PlaneGeometry(2.6,136,6,64);
+ foamGeo.rotateX(-Math.PI/2);
+ const fPos=foamGeo.attributes.position;
+ for(let i=0;i<fPos.count;i++){
+  const z=fPos.getZ(i)-14;
+  fPos.setX(i,fPos.getX(i)+shoreX(z)+.3);
+ }
+ foamGeo.computeVertexNormals();
+ oceanFoam=new THREE.Mesh(foamGeo,new THREE.MeshBasicMaterial({color:'#e5f8ff',transparent:true,opacity:.48,depthWrite:false}));
+ oceanFoam.position.set(0,.025,-14);
+ waterGroup.add(oceanFoam);
+}
+function updateOceanWaves(now){
+ if(!oceanMesh||!oceanMesh.geometry)return;
+ const t=now*.001;
+ const isTsunami=activeDisaster&&!activeDisaster.completed&&activeDisaster.type==='tsunami';
+ const stormBoost=isTsunami?2.8:(typeof rainSim!=='undefined'&&rainSim?1+rainSim.intensity*.9:1);
+ const pos=oceanMesh.geometry.attributes.position;
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=pos.getZ(i);
+  const swell=Math.sin(x*.26+t*1.9)*.065+Math.cos(z*.22-t*1.4)*.05;
+  pos.setY(i,(oceanBaseY?oceanBaseY[i]:0)+swell*stormBoost);
+ }
+ pos.needsUpdate=true;
+ if(oceanFoam){
+  oceanFoam.position.x=Math.sin(t*1.7)*.36;
+  oceanFoam.material.opacity=.34+Math.abs(Math.sin(t*1.7))*.24;
+ }
+}
 function createWorld(){
- groundGroup=new THREE.Group();buildingGroup=new THREE.Group();waterGroup=new THREE.Group();peopleGroup=new THREE.Group();effectsGroup=new THREE.Group();trafficOverlayGroup=new THREE.Group();scene.add(groundGroup,waterGroup,buildingGroup,peopleGroup,effectsGroup,trafficOverlayGroup);
- rockGroups.clear();rockByTile.clear();chunkBorders.clear();lockOverlays.clear();cityPeople.length=0;cityCars.length=0;roadTraffic.clear();activeDisaster=null;
- const terrainSize=CHUNK_SIZE*TILE*(CHUNK_VIEW_RADIUS*2+1)+8;
- terrainGeometry=new THREE.PlaneGeometry(terrainSize,terrainSize,176,176);
+ groundGroup=new THREE.Group();buildingGroup=new THREE.Group();waterGroup=new THREE.Group();peopleGroup=new THREE.Group();effectsGroup=new THREE.Group();trafficOverlayGroup=new THREE.Group();crashGroup=new THREE.Group();waterPuddleGroup=new THREE.Group();utilityOverlayGroup=new THREE.Group();weatherGroup=new THREE.Group();scene.add(groundGroup,waterGroup,waterPuddleGroup,buildingGroup,peopleGroup,effectsGroup,trafficOverlayGroup,crashGroup,utilityOverlayGroup,weatherGroup);
+ rockGroups.clear();rockByTile.clear();chunkBorders.clear();lockOverlays.clear();cityPeople.length=0;cityCars.length=0;trafficCrashes.length=0;roadTraffic.clear();activeDisaster=null;rainSim=null;lastCrashAt=performance.now();
+ const terrainSize=116;
+ terrainGeometry=new THREE.PlaneGeometry(terrainSize,terrainSize,192,192);
  terrainGeometry.rotateX(-Math.PI/2);
  rebuildTerrainMesh();
  terrainMesh=new THREE.Mesh(terrainGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,flatShading:true}));terrainMesh.receiveShadow=true;terrainMesh.name='barren-terrain';groundGroup.add(terrainMesh);
+ createOcean();
 
  createMainHighway();
 
- for(let cz=-CHUNK_VIEW_RADIUS;cz<=CHUNK_VIEW_RADIUS;cz++)for(let cx=-CHUNK_VIEW_RADIUS;cx<=CHUNK_VIEW_RADIUS;cx++){
+ for(let cz=-CHUNK_VIEW_RADIUS;cz<=CHUNK_VIEW_RADIUS;cz++)for(let cx=-CHUNK_VIEW_RADIUS;cx<=3;cx++){
   const chunkId=`${cx},${cz}`;
   const {cMin,cMax,rMin,rMax}=chunkTileBounds(cx,cz);
   for(let r=rMin;r<=rMax;r++)for(let c=cMin;c<=cMax;c++)scatterTileRocks(c,r);
@@ -1085,14 +1627,19 @@ function roadVariantForPart(partName){
 }
 function refreshRoadTile(c,r){
  const b=state.buildings.get(key(c,r));
- if(!b||b.id!=='road'||b.variant!=='auto'||b.status!=='operational')return;
- const resolved=resolveAutoRoad(c,r);
- if(b.resolvedPart===resolved.part&&Math.abs(b.mesh.rotation.y-resolved.rot)<0.01)return;
- b.resolvedPart=resolved.part;
- b.mesh.clear();
- b.mesh.rotation.y=resolved.rot;
- addRoadPart(b.mesh,resolved.part,()=>{if(b.hasSignal)attachSignalToRoad(b,b.signalMode,true,b.signalCost)});
- if(b.hasSignal)attachSignalToRoad(b,b.signalMode,true,b.signalCost);
+ if(!b||!isRoadBuilding(b))return;
+ if(b.id==='road'&&b.variant==='auto'){
+  const resolved=resolveAutoRoad(c,r);
+  if(b.resolvedPart!==resolved.part||Math.abs(b.mesh.rotation.y-resolved.rot)>=0.01){
+   b.resolvedPart=resolved.part;
+   b.mesh.clear();
+   b.mesh.rotation.y=resolved.rot;
+   addRoadPart(b.mesh,resolved.part,()=>{if(b.hasSignal)attachSignalToRoad(b,b.signalMode,true,b.signalCost)});
+   if(b.hasSignal)attachSignalToRoad(b,b.signalMode,true,b.signalCost);
+  }
+ }
+ if(b.r===CHUNK_SIZE-1)addHighwayJoinApron(b.mesh);
+ else{const ap=b.mesh.getObjectByName('highway-apron');if(ap)ap.parent.remove(ap)}
 }
 function refreshAdjacentRoads(c,r){
  for(const [dc,dr] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]])refreshRoadTile(c+dc,r+dr);
@@ -1260,7 +1807,7 @@ function placeBuilding(id,c,r,free=false,variant=null,rotation=null,paidCostOver
  }
  const mesh=makeBuilding(id,p.x,p.z,renderVariant);mesh.position.y=terrainHeight(p.x,p.z);mesh.rotation.y=rot;mesh.userData={id,c,r,chunkId,variant:resolvedVariant};buildingGroup.add(mesh);
  const paidCost=paidCostOverride!==null?paidCostOverride:(free?0:cost);
- const entry={id,c,r,chunkId,dist:districtAt(c,r),variant:resolvedVariant,renderVariant,resolvedPart,paidCost,mesh,status:'operational',wear:0,hasSignal:false,signalMode:'auto',signalCost:0};
+ const entry={id,c,r,chunkId,dist:districtAt(c,r),variant:resolvedVariant,renderVariant,resolvedPart,paidCost,mesh,status:'operational',wear:0,waterDepth:0,floodDays:0,hasPower:false,hasWater:false,isDrained:false,hasSignal:false,signalMode:'auto',signalCost:0};
  state.buildings.set(k,entry);
  if(isRoadBuilding(entry))refreshAdjacentRoads(c,r);
  if(!free)playSfx('place',id==='intel'||id==='model:intel-office'?'intel':id==='market'||id==='model:city-market'?'market':'');
@@ -1284,7 +1831,7 @@ function removeBuilding(k,refund=false){
 let hoverTile=null;
 function clearPlacementGhost(){if(placementGhost){buildingGroup.remove(placementGhost);placementGhost=null}}
 function updatePlacementGhost(t){
- if(state.mode!=='edit'||!t||t.behindRoad){clearPlacementGhost();return}
+ if(state.mode!=='edit'||!t||t.behindRoad||t.isWater){clearPlacementGhost();return}
  if(state.editAction==='level'){
   if(!state.unlocked.has(t.chunkId)){clearPlacementGhost();return}
   const leveled=isTileLeveled(t.c,t.r);
@@ -1362,13 +1909,21 @@ function addStarterCity(){
  // Start with empty city land near the highway so growth and visitors scale organically as the player builds.
 }
 function worldClick(e){
+ const clickedCrash=crashAtPointer(e);
+ if(clickedCrash){showCrashModal(clickedCrash);return}
  const t=tileAtPointer(e);if(!t)return;
  $('#coord-x').textContent=t.c+1;$('#coord-y').textContent=t.r+1;
  if(t.behindRoad){toast('Land behind the highway is restricted. Expand & build in front only.');return}
+ if(t.isWater){toast('Ocean shoreline — cannot build out in the sea.');return}
+ const crashOnTile=trafficCrashes.find(cr=>cr.key===key(t.c,t.r));
+ if(crashOnTile&&state.editAction!=='remove'){showCrashModal(crashOnTile);return}
  if(state.mode==='view'){
   if(!state.unlocked.has(t.chunkId)){showChunkModal(t.chunkId);return}
   const b=state.buildings.get(key(t.c,t.r));
-  if(b)showBuildingModal(b);
+  if(b){
+   if(shouldOpenDrainageMiniGame(b)){launchDrainagePipeGame(b);return}
+   showBuildingModal(b);
+  }
   else if(!isTileLeveled(t.c,t.r))toast('Uneven terrain · switch to EDIT → ⛰ LEVEL to flatten before building');
   return;
  }
@@ -1401,7 +1956,11 @@ function worldClick(e){
  if(!state.unlocked.has(t.chunkId)){showChunkModal(t.chunkId);return}
  if(!state.selected){
   const b=state.buildings.get(key(t.c,t.r));
-  if(b){showBuildingModal(b);return}
+  if(b){
+   if(shouldOpenDrainageMiniGame(b)){launchDrainagePipeGame(b);return}
+   showBuildingModal(b);
+   return;
+  }
   if(!isTileLeveled(t.c,t.r)){showChunkModal(t.chunkId);return}
   return;
  }
@@ -1464,13 +2023,139 @@ function getBuildingCityValue(b){
  if(b.hasSignal)val+=BUILDING_VALUES.signal;
  return b.status==='damaged'?Math.round(val*.5):val;
 }
+const HOME_UTILITY={small:{power:6,water:5},big:{power:11,water:9},villa:{power:15,water:13},apartments:{power:24,water:20}};
+function getBuildingUtilityDemand(b){
+ if(!b||b.status==='destroyed')return{power:0,water:0};
+ if(b.id==='road'||b.id==='roundabout'||b.id.startsWith('model:road-part-')||b.id==='pipe')return{power:b.hasSignal?3:0,water:0};
+ if(b.id==='power')return{power:0,water:6};
+ if(b.id==='water')return{power:6,water:0};
+ if(b.id==='drain')return{power:4,water:0};
+ if(b.id==='pump')return{power:8,water:0};
+ if(b.id==='home')return HOME_UTILITY[b.variant||'small']||HOME_UTILITY.small;
+ if(b.id==='hotel')return{power:20,water:18};
+ if(b.id==='hospital')return{power:22,water:18};
+ if(b.id==='school')return{power:12,water:10};
+ if(b.id==='market'||b.id==='model:city-market')return{power:16,water:10};
+ if(b.id==='intel'||b.id==='model:intel-office')return{power:28,water:14};
+ if(b.id==='fire')return{power:10,water:14};
+ if(b.id==='park'||b.id==='wetland')return{power:2,water:6};
+ if(b.id==='shelter'||b.id==='quake'||b.id==='seawall')return{power:8,water:6};
+ return{power:10,water:8};
+}
+function computeUtilityAndDrainageNetworks(){
+ const roadComp=new Map();
+ const networks=[];
+ for(const [k,b] of state.buildings){
+  if(!isRoadBuilding(b)||roadComp.has(k))continue;
+  const id=networks.length;
+  const net={id,powerSupply:0,waterSupply:0,powerDemand:0,waterDemand:0};
+  const q=[[b.c,b.r]];
+  roadComp.set(k,id);
+  while(q.length){
+   const [c,r]=q.shift();
+   for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const nk=key(c+dc,r+dr),nb=state.buildings.get(nk);
+    if(isRoadBuilding(nb)&&!roadComp.has(nk)){roadComp.set(nk,id);q.push([c+dc,r+dr])}
+   }
+  }
+  networks.push(net);
+ }
+ const adjNetsFor=(c,r)=>{
+  const set=new Set();
+  for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const cid=roadComp.get(key(c+dc,r+dr));
+   if(cid!==undefined)set.add(cid);
+  }
+  return [...set];
+ };
+ const drainedTiles=new Set();
+ for(const b of state.buildings.values()){
+  if(b.status!=='operational')continue;
+  if(b.id==='drain'||b.id==='pump'){
+   const maxHops=b.id==='pump'?7:5;
+   const visited=new Map();
+   const q=[];
+   drainedTiles.add(key(b.c,b.r));
+   for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const nk=key(b.c+dc,b.r+dr);
+    drainedTiles.add(nk);
+    const nb=state.buildings.get(nk);
+    if(isRoadBuilding(nb)){visited.set(nk,0);q.push([b.c+dc,b.r+dr,0])}
+   }
+   while(q.length){
+    const [c,r,d]=q.shift();
+    for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){
+     const nk=key(c+dc,r+dr);
+     drainedTiles.add(nk);
+     if(d+1<=maxHops&&isRoadBuilding(state.buildings.get(nk))&&(!visited.has(nk)||visited.get(nk)>d+1)){
+      visited.set(nk,d+1);
+      q.push([c+dc,r+dr,d+1]);
+     }
+    }
+   }
+  }
+ }
+ let totalPowerSupply=0,totalWaterSupply=0,totalPowerDemand=0,totalWaterDemand=0;
+ const bNets=new Map();
+ for(const [k,b] of state.buildings){
+  const u=getBuildingUtilityDemand(b);
+  b.powerUse=u.power;b.waterUse=u.water;
+  b.isDrained=drainedTiles.has(k);
+  if(b.status==='destroyed'){b.hasPower=false;b.hasWater=false;b.roadConnected=false;continue}
+  const nets=isRoadBuilding(b)?[roadComp.get(k)]:adjNetsFor(b.c,b.r);
+  bNets.set(k,nets);
+  b.roadConnected=nets.length>0;
+  if(b.status==='operational'&&nets.length){
+   const primary=networks[nets[0]];
+   if(b.id==='power'){primary.powerSupply+=50;totalPowerSupply+=50}
+   if(b.id==='quake'){primary.powerSupply+=10;totalPowerSupply+=10}
+   if(b.id==='water'){const wCap=45+(state.waterSolved?15:0);primary.waterSupply+=wCap;totalWaterSupply+=wCap}
+  }
+  totalPowerDemand+=u.power;
+  totalWaterDemand+=u.water;
+  if(nets.length){
+   networks[nets[0]].powerDemand+=u.power;
+   networks[nets[0]].waterDemand+=u.water;
+  }
+ }
+ let servedPower=0,servedWater=0;
+ for(const net of networks){
+  servedPower+=Math.min(net.powerSupply,net.powerDemand);
+  servedWater+=Math.min(net.waterSupply,net.waterDemand);
+ }
+ let unpoweredCount=0,dryCount=0;
+ for(const [k,b] of state.buildings){
+  if(b.status==='destroyed')continue;
+  const nets=bNets.get(k)||[];
+  let pOk=false,wOk=false;
+  for(const nid of nets){
+   const net=networks[nid];
+   if(net.powerSupply>0&&(net.powerDemand===0||net.powerSupply/net.powerDemand>=.4))pOk=true;
+   if(net.waterSupply>0&&(net.waterDemand===0||net.waterSupply/net.waterDemand>=.4))wOk=true;
+  }
+  if(b.id==='power'&&b.roadConnected)pOk=true;
+  if(b.id==='water'&&b.roadConnected)wOk=true;
+  b.hasPower=b.powerUse===0?b.roadConnected:pOk;
+  b.hasWater=b.waterUse===0?b.roadConnected:wOk;
+  if(b.powerUse>0&&!b.hasPower)unpoweredCount++;
+  if(b.waterUse>0&&!b.hasWater)dryCount++;
+ }
+ return{totalPowerSupply,totalWaterSupply,totalPowerDemand,totalWaterDemand,servedPower,servedWater,unpoweredCount,dryCount,drainedTiles};
+}
 function getStats(){
  const counts={};
  const connectedRoads=getConnectedRoads();
- let homes=0,hotels=0,housing=0,hotel=0,connectedHousing=0,connectedHotel=0,connectedStayCount=0,stayCount=0,cityValue=0,connectedCityValue=0;
+ const util=computeUtilityAndDrainageNetworks();
+ let homes=0,hotels=0,housing=0,hotel=0,connectedHousing=0,connectedHotel=0,connectedStayCount=0,stayCount=0,cityValue=0,connectedCityValue=0,floodedTiles=0,endangeredRoads=0,drainedRoads=0,totalRoads=0;
  for(const b of state.buildings.values()){
   const bVal=getBuildingCityValue(b);
   cityValue+=bVal;
+  if(isDrivableRoad(b)){
+   totalRoads++;
+   if(b.isDrained)drainedRoads++;
+   if((b.waterDepth||0)>=.18&&!b.isDrained)endangeredRoads++;
+  }
+  if((b.waterDepth||0)>=.15)floodedTiles++;
   if(b.status!=='operational')continue;
   counts[b.id]=(counts[b.id]||0)+1;
   const connected=isTileHighwayConnected(b.c,b.r,connectedRoads);
@@ -1493,15 +2178,17 @@ function getStats(){
  const intelCount=(counts.intel||0)+(counts['model:intel-office']||0);
  const totalCapacity=housing+hotel,connectedCapacity=connectedHousing+connectedHotel;
  const dayVisitorCap=connectedCityValue>0?Math.min(45,Math.floor(connectedCityValue/18)):0;
- const power=Math.min(100,(counts.power||0)*55+(counts.quake||0)*5),water=state.waterSolved?Math.min(100,40+(counts.water||0)*30+(counts.pump||0)*10):Math.min(25,(counts.water||0)*12),green=Math.min(100,((counts.park||0)+(counts.wetland||0))*18),health=Math.min(100,(counts.hospital||0)*60+(counts.shelter||0)*12),jobs=marketCount*180+intelCount*400+(counts.school||0)*80+(counts.industry||0)*220+(counts.power||0)*100+(hotels*40);
+ const power=util.totalPowerDemand>0?Math.min(100,Math.round((util.servedPower/util.totalPowerDemand)*100)):(util.totalPowerSupply>0?100:0);
+ const water=util.totalWaterDemand>0?Math.min(100,Math.round((util.servedWater/util.totalWaterDemand)*100)):(util.totalWaterSupply>0?100:0);
+ const green=Math.min(100,((counts.park||0)+(counts.wetland||0))*18),health=Math.min(100,(counts.hospital||0)*60+(counts.shelter||0)*12),jobs=marketCount*180+intelCount*400+(counts.school||0)*80+(counts.industry||0)*220+(counts.power||0)*100+(hotels*40);
  const trafficFlow=cachedTrafficStats.flow??100;
  const flowMult=.78+.32*(trafficFlow/100);
  const readiness=Math.min(100,(power+water+green+health)/4);
  const resilience=Math.round(Math.min(100,18+(counts.park||0)*4+(counts.wetland||0)*6+(counts.drain||0)*7+(counts.pump||0)*8+(counts.seawall||0)*8+(counts.shelter||0)*7+(counts.quake||0)*9+(counts.hospital||0)*5+(counts.fire||0)*4+(state.waterSolved?10:0)+(state.trust||0)*.05));
  const dailyFunds=Math.round((cityValue*.35+state.population*.5+marketCount*35)*flowMult);
- return{counts,marketCount,intelCount,cityValue,connectedCityValue,dayVisitorCap,dailyFunds,trafficFlow,jammedCount:cachedTrafficStats.jammedCount||0,signalCount:cachedTrafficStats.signalCount||0,roundaboutCount:cachedTrafficStats.roundaboutCount||0,activeCars:cachedTrafficStats.activeCars||0,homes,hotels,stayCount,connectedStayCount,housing,hotel,totalCapacity,connectedHousing,connectedHotel,connectedCapacity,connectedRoads:connectedRoads.size,highwayActive:connectedCapacity>0&&power>=50,jobs,power,water,green,health,readiness,resilience};
+ return{counts,marketCount,intelCount,cityValue,connectedCityValue,dayVisitorCap,dailyFunds,trafficFlow,jammedCount:cachedTrafficStats.jammedCount||0,signalCount:cachedTrafficStats.signalCount||0,roundaboutCount:cachedTrafficStats.roundaboutCount||0,activeCars:cachedTrafficStats.activeCars||0,homes,hotels,stayCount,connectedStayCount,housing,hotel,totalCapacity,connectedHousing,connectedHotel,connectedCapacity,connectedRoads:connectedRoads.size,highwayActive:connectedCapacity>0&&power>=50,jobs,power,water,powerSupply:util.totalPowerSupply,powerDemand:util.totalPowerDemand,waterSupply:util.totalWaterSupply,waterDemand:util.totalWaterDemand,unpoweredCount:util.unpoweredCount,dryCount:util.dryCount,floodedTiles,endangeredRoads,drainedRoads,totalRoads,green,health,readiness,resilience};
 }
-function isDisasterImmune(b){return Boolean(b&&(b.id==='intel'||b.id==='model:intel-office'))}
+function isDisasterImmune(b){return Boolean(b&&(b.id==='intel'||b.id==='model:intel-office'||b.id==='shelter'))}
 function awardDayEconomy(prevDay,newDay,notify=true){
  const s=getStats();
  const daysPassed=Math.max(0,newDay-prevDay);
@@ -1622,11 +2309,232 @@ function advance(){
  const intelIncome=intelPeriods*s.intelCount*2000;
  state.money+=valueIncome+intelIncome;
  if(intelIncome>0)toast(`30 days · City Value +₹${valueIncome.toLocaleString('en-IN')} · Intel Office +₹${intelIncome.toLocaleString('en-IN')}`);
+ processStandingWater(0,30,performance.now(),true);
  state.peakPopulation=Math.max(state.peakPopulation,state.population);
  updateUI();
  refreshCampaignGoals();
  if(checkWinLoss(true))return;
  if(state.day>=state.disasterDay)showForecast();
+}
+
+const RAIN_META={
+ clear:{label:'CLEAR SKIES',sky:0,clouds:0,drops:0,opacity:0,accum:0,cls:''},
+ light:{label:'🌦 LIGHT RAIN',sky:.24,clouds:.42,drops:420,opacity:.42,accum:0,cls:'rain-light'},
+ medium:{label:'🌧 MEDIUM RAIN',sky:.54,clouds:.74,drops:1050,opacity:.62,accum:.032,cls:'rain-medium'},
+ heavy:{label:'⛈ HEAVY RAIN',sky:.84,clouds:.96,drops:1850,opacity:.78,accum:.068,cls:'rain-heavy'}
+};
+const _PUDDLE_GEO=new THREE.BoxGeometry(TILE*.94,1,TILE*.94);
+const _PUDDLE_GLINT_GEO=new THREE.RingGeometry(.12,.28,16);
+_PUDDLE_GLINT_GEO.rotateX(-Math.PI/2);
+const _UTILITY_GEO=new THREE.OctahedronGeometry(.11,0);
+let rainPhaseTimer=0,rainSeqIdx=0,lastPuddleRender=0,lastAmbientRainSound=0;
+function pickNextRainPhase(cur){
+ if(cur==='clear')return{next:'light',dur:24+Math.random()*18};
+ if(cur==='light')return{next:Math.random()<.62?'medium':'clear',dur:15+Math.random()*13};
+ if(cur==='medium')return{next:Math.random()<.58?'heavy':'light',dur:17+Math.random()*13};
+ return{next:'medium',dur:16+Math.random()*12};
+}
+function ensureAmbientRain(){
+ if(rainSim||!weatherGroup)return rainSim;
+ const clouds=buildStormClouds();
+ const rain=buildRainSystem();
+ const splashes=buildRainSplashes(52);
+ weatherGroup.add(clouds.group,rain.lines,splashes.group);
+ clouds.group.visible=false;
+ rain.lines.visible=false;
+ splashes.group.visible=false;
+ const firstNext=pickNextRainPhase('clear');
+ rainSim={
+  clouds,rain,splashes,
+  skyWeight:0,cloudCover:0,intensity:0,
+  targetState:'clear',nextState:firstNext.next,
+  stateTimer:0,stateDur:24+Math.random()*16,
+  frontPhase:0,gustPhase:Math.random()*10,
+  lastAnnounced:'clear'
+ };
+ return rainSim;
+}
+function cycleRainMode(){
+ const order=['auto','light','medium','heavy','clear'];
+ const cur=order.includes(state.rainMode)?state.rainMode:'auto';
+ state.rainMode=order[(order.indexOf(cur)+1)%order.length];
+ const sim=ensureAmbientRain();
+ if(state.rainMode!=='auto'){
+  state.rainLevel=state.rainMode;
+  if(sim){sim.targetState=state.rainMode;sim.nextState=state.rainMode}
+ }else if(sim){
+  const n=pickNextRainPhase(sim.targetState||'clear');
+  sim.stateTimer=0;sim.stateDur=n.dur;sim.nextState=n.next;
+ }
+ playSfx('click');
+ updateDayNightLighting(performance.now(),true);
+ toast(state.rainMode==='auto'?'Rain simulation set to AUTO weather cycle':`Rain simulation locked to ${state.rainLevel.toUpperCase()}`);
+}
+function syncPuddleAndUtilityMeshes(now){
+ const t=now*.001;
+ if(waterPuddleGroup){
+  waterPuddleGroup.clear();
+  for(const b of state.buildings.values()){
+   if(b.status==='destroyed')continue;
+   const depth=b.waterDepth||0;
+   if(depth<=.03)continue;
+   const wp=worldPos(b.c,b.r),gy=terrainHeight(wp.x,wp.z);
+   const isRoad=isDrivableRoad(b);
+   const danger=isRoad&&!b.isDrained&&(b.floodDays||0)>=.75;
+   const h=isRoad?(.016+depth*.052):(.012+depth*.042);
+   const col=danger?'#4694b5':'#2a7da3';
+   const fade=Math.min(1,(depth-.03)/.14);
+   const puddle=new THREE.Mesh(_PUDDLE_GEO,new THREE.MeshStandardMaterial({color:col,roughness:.07,metalness:.32,transparent:true,opacity:Math.min(.82,(.22+depth*.56)*fade),emissive:danger?'#ff6b52':'#0d3b54',emissiveIntensity:danger?(.34+Math.sin(t*7)*.22):.06}));
+   puddle.scale.y=h;
+   puddle.position.set(wp.x,gy+h*.5+(isRoad?.016:.006),wp.z);
+   waterPuddleGroup.add(puddle);
+   if(depth>.12){
+    const glint=new THREE.Mesh(_PUDDLE_GLINT_GEO,new THREE.MeshBasicMaterial({color:danger?'#ffd4c9':'#bfe8ff',transparent:true,opacity:Math.min(.32,.14+Math.sin(t*3.2+b.c+b.r)*.1)*fade,depthWrite:false}));
+    glint.position.set(wp.x+Math.sin(b.c*1.7)*.14,gy+h+(isRoad?.022:.012),wp.z+Math.cos(b.r*2.1)*.14);
+    glint.scale.setScalar(.85+.35*Math.sin(t*2.6+b.c*2));
+    waterPuddleGroup.add(glint);
+   }
+  }
+ }
+ if(utilityOverlayGroup){
+  utilityOverlayGroup.clear();
+  for(const b of state.buildings.values()){
+   if(b.status!=='operational'||isRoadBuilding(b))continue;
+   if(b.powerUse<=0&&b.waterUse<=0)continue;
+   const needP=b.powerUse>0&&!b.hasPower,needW=b.waterUse>0&&!b.hasWater;
+   if(!needP&&!needW)continue;
+   const wp=worldPos(b.c,b.r),gy=terrainHeight(wp.x,wp.z);
+   const col=!b.roadConnected?'#ff6d78':needP?'#ffd15c':'#5de1d2';
+   const badge=new THREE.Mesh(_UTILITY_GEO,new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.85,roughness:.25}));
+   badge.position.set(wp.x,gy+1.25+Math.sin(t*4+b.c)*.06,wp.z);
+   badge.rotation.y=t*2;
+   utilityOverlayGroup.add(badge);
+  }
+ }
+}
+function processStandingWater(dt,dtDays,now,fromAdvance=false){
+ const level=activeDisaster&&!activeDisaster.completed&&activeDisaster.type==='rain'?'heavy':state.rainLevel;
+ const meta=RAIN_META[level]||RAIN_META.clear;
+ const rainPower=rainSim&&state.rainMode==='auto'&&!(activeDisaster&&!activeDisaster.completed)?Math.max(0,(rainSim.intensity-.32)/.68):1;
+ const accumRate=level==='heavy'||level==='medium'?meta.accum*(state.rainMode==='auto'?Math.max(.35,rainPower):1):0;
+ let roadDestroyed=false,firstLost=null,dirty=false;
+ for(const b of [...state.buildings.values()]){
+  if(b.status==='destroyed')continue;
+  if(b.isDrained){
+   if((b.waterDepth||0)>0){
+    b.waterDepth=Math.max(0,(b.waterDepth||0)-(fromAdvance?1:dt*.28));
+    b.floodDays=0;
+    dirty=true;
+   }else b.floodDays=0;
+   continue;
+  }
+  if(!fromAdvance&&accumRate>0){
+   const cap=level==='heavy'?.88:.48;
+   const prev=b.waterDepth||0;
+   if(prev<cap){
+    b.waterDepth=Math.min(cap,prev+accumRate*dt);
+    dirty=true;
+   }
+  }
+  if(isDrivableRoad(b)&&(b.waterDepth||0)>=.18){
+   b.floodDays=(b.floodDays||0)+dtDays;
+   if(b.floodDays>=1.5){
+    b.waterDepth=0;
+    b.floodDays=0;
+    const wp=worldPos(b.c,b.r);
+    setBuildingStatus(b,'destroyed','rain');
+    if(effectsGroup&&activeDisaster)spawnWaterSplash(wp.x,.12,wp.z);
+    roadDestroyed=true;
+    if(!firstLost)firstLost=b;
+   }
+  }
+ }
+ if(roadDestroyed){
+  playSfx('collapse');playSfx('splash');
+  if(firstLost)toast(`🌊 Un-drained standing water destroyed road (${firstLost.c+1}, ${firstLost.r+1}) after 1.5 days!`);
+  if(!fromAdvance)updateUI();
+ }else if(dirty&&now-lastPuddleRender>1800){
+  if(!fromAdvance)getStats();
+ }
+ if(!fromAdvance&&now-lastPuddleRender>=320){
+  lastPuddleRender=now;
+  getStats();
+  syncPuddleAndUtilityMeshes(now);
+ }
+}
+function updateAmbientRain(dt,dtDays,now){
+ if(state.campaignEnded)return;
+ const sim=ensureAmbientRain();
+ if(!sim)return;
+ const disasterActive=Boolean(activeDisaster&&!activeDisaster.completed);
+ sim.gustPhase+=dt;
+ sim.frontPhase=(sim.frontPhase+dt*.045)%1;
+ if(state.rainMode==='auto'){
+  sim.stateTimer+=dt;
+  if(sim.stateTimer>=sim.stateDur){
+   sim.stateTimer=0;
+   sim.targetState=sim.nextState||'light';
+   const nextInfo=pickNextRainPhase(sim.targetState);
+   sim.nextState=nextInfo.next;
+   sim.stateDur=nextInfo.dur;
+  }
+ }else{
+  sim.targetState=state.rainMode;
+  sim.nextState=state.rainMode;
+ }
+ const tgtMeta=RAIN_META[sim.targetState]||RAIN_META.clear;
+ const manual=state.rainMode!=='auto';
+ let targetCloud=tgtMeta.clouds;
+ if(!manual&&sim.targetState==='clear'&&sim.nextState==='light'){
+  const pre=Math.max(0,(sim.stateTimer-(sim.stateDur-10))/10);
+  targetCloud=Math.max(targetCloud,pre*.28);
+ }
+ const cloudRate=targetCloud>sim.cloudCover?(manual?.55:.14):(manual?.48:.085);
+ sim.cloudCover+=(disasterActive?0:targetCloud-sim.cloudCover)*Math.min(1,dt*cloudRate);
+ const gust=Math.sin(sim.gustPhase*.43)*.55+Math.cos(sim.gustPhase*.21)*.45;
+ let targetRain=disasterActive?0:(tgtMeta.sky*(1+gust*.09));
+ if(!disasterActive&&tgtMeta.sky>0&&sim.cloudCover<.22)targetRain=0;
+ const rainRate=targetRain>sim.intensity?(manual?.48:.12):(manual?.55:.16);
+ sim.intensity=Math.max(0,Math.min(1,sim.intensity+(targetRain-sim.intensity)*Math.min(1,dt*rainRate)));
+ if(state.rainMode==='auto'){
+  state.rainLevel=sim.intensity<.04?'clear':sim.intensity<.34?'light':sim.intensity<.64?'medium':'heavy';
+  if(state.rainLevel!==sim.lastAnnounced){
+   if(state.rainLevel==='light'&&sim.lastAnnounced==='clear')toast('🌦 Light rain drifting in over the city...');
+   else if(state.rainLevel==='heavy')toast('⛈ Heavy downpour building across the region!');
+   else if(state.rainLevel==='clear'&&sim.lastAnnounced!=='clear')toast('☀ Clouds parting — rain clearing out.');
+   sim.lastAnnounced=state.rainLevel;
+  }
+ }else{
+  state.rainLevel=state.rainMode;
+ }
+ processStandingWater(dt,dtDays,now,false);
+
+ const skyTarget=disasterActive?0:Math.max(sim.cloudCover*.32,sim.intensity*.96);
+ sim.skyWeight+=(skyTarget-sim.skyWeight)*Math.min(1,dt*1.6);
+
+ const stormVisual=!disasterActive&&(sim.cloudCover>.015);
+ sim.clouds.group.visible=stormVisual;
+ if(stormVisual){
+  updateStormCloudVisuals(sim.clouds,sim.cloudCover,sim.intensity,dt,now,0);
+ }
+ const activeDrops=stepRainParticles(sim.rain,disasterActive?0:sim.intensity,gust,dt,now,(rx,gy,rz)=>{
+  if(sim.splashes&&Math.random()<(0.18+sim.intensity*.42))spawnAmbientSplash(sim.splashes,rx,gy,rz,sim.intensity);
+ });
+ sim.rain.lines.visible=activeDrops>0;
+ if(sim.splashes){
+  const activeSplashes=updateAmbientSplashes(sim.splashes,dt);
+  sim.splashes.group.visible=activeSplashes>0||activeDrops>0;
+ }
+ if(!disasterActive&&sim.intensity>.12){
+  const gap=sim.intensity>.65?4500:sim.intensity>.32?5000:5600;
+  if(now-lastAmbientRainSound>gap){
+   lastAmbientRainSound=now;
+   const vol=.018+sim.intensity*.072;
+   const cutoff=780+sim.intensity*520;
+   playNoiseBurst('white','bandpass',cutoff,cutoff+260,3.4,vol,.62,0,true);
+   if(sim.intensity>.72&&Math.random()<.38)playThunderSound(.55);
+  }
+ }
 }
 function makeRubbleMesh(c,r,type='quake'){
  const g=new THREE.Group();
@@ -1795,6 +2703,13 @@ function playSfx(name,extra=''){
  else if(name==='horn'){playTone(392,390,.12,'sawtooth',.04);playTone(494,492,.14,'sawtooth',.038,.08)}
  else if(name==='modal'){playTone(420,560,.07,'sine',.05)}
 }
+function playEvacuationAlarm(){
+ const ctx=ensureAudioEngine();
+ if(!ctx||audioState.muted)return;
+ playTone(560,880,.36,'sawtooth',.065,0);
+ playTone(880,540,.36,'sawtooth',.058,.36);
+ playTone(740,740,.14,'triangle',.045,.1);
+}
 function playDisasterAudio(type){
  const ctx=ensureAudioEngine();
  if(!ctx||audioState.muted)return;
@@ -1838,42 +2753,183 @@ function spawnDisasterPuff(x,y,z,color='#9e8b70',scale=.32,vy=1.1){
  effectsGroup.add(puff);
  activeDisaster.puffs.push({mesh:puff,vx:(Math.random()-.5)*.5,vy,vz:(Math.random()-.5)*.5,age:0,life:1.05+Math.random()*.55,startScale:.7});
 }
+const _CLOUD_LIGHT_TOP=new THREE.Color('#cfdbe6'),_CLOUD_STORM_TOP=new THREE.Color('#4a5b6c');
+const _CLOUD_LIGHT_BASE=new THREE.Color('#8697aa'),_CLOUD_STORM_BASE=new THREE.Color('#273340');
 function buildStormClouds(){
  const g=new THREE.Group();
- const cloudMat=new THREE.MeshStandardMaterial({color:'#354350',roughness:.96,transparent:true,opacity:.92,emissive:'#2a3c4d',emissiveIntensity:0});
+ const upperMat=new THREE.MeshStandardMaterial({color:'#8da0b2',roughness:.94,transparent:true,opacity:.9,emissive:'#364b5e',emissiveIntensity:0,depthWrite:false});
+ const underMat=new THREE.MeshStandardMaterial({color:'#354350',roughness:.97,transparent:true,opacity:.92,emissive:'#263747',emissiveIntensity:0,depthWrite:false});
  const clouds=[];
- for(let i=0;i<28;i++){
+ for(let i=0;i<34;i++){
   const c=new THREE.Group();
-  const baseScale=1.15+Math.random()*1.25;
-  for(let k=0;k<4;k++){
-   const puff=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05+Math.random()*.55,1),cloudMat);
-   puff.scale.set(1.6,.52,1.25);
-   puff.position.set((k-1.5)*.95,(Math.random()-.5)*.28,(Math.random()-.5)*.8);
+  const baseScale=1.05+Math.random()*1.35;
+  for(let k=0;k<5;k++){
+   const isUnder=k<2;
+   const rad=.95+Math.random()*.55;
+   const puff=new THREE.Mesh(new THREE.IcosahedronGeometry(rad,1),isUnder?underMat:upperMat);
+   puff.scale.set(1.65+Math.random()*.35,isUnder?.46:.58,1.25+Math.random()*.25);
+   puff.position.set((k-2)*.78,(isUnder?-.18:.2)+Math.random()*.18,(Math.random()-.5)*.85);
    c.add(puff);
   }
+  const startY=8.2+Math.random()*3.0;
   c.scale.setScalar(baseScale);
-  c.position.set((Math.random()-.5)*56,8.0+Math.random()*2.8,-24+Math.random()*36);
+  c.position.set(-34+Math.random()*68,startY,-25+Math.random()*38);
   g.add(c);
-  clouds.push({group:c,speed:1.5+Math.random()*1.4});
+  clouds.push({group:c,baseScale,baseY:startY,speed:1.1+Math.random()*1.3,appearAt:(i/34)*.72,phase:Math.random()*Math.PI*2});
  }
- return{group:g,mat:cloudMat,clouds};
+ return{group:g,mat:underMat,upperMat,clouds};
+}
+function updateStormCloudVisuals(cloudsObj,cover,storminess,dt,now,lightningFlash=0){
+ const t=now*.001;
+ const storm=Math.max(0,Math.min(1,storminess));
+ cloudsObj.upperMat.color.copy(_CLOUD_LIGHT_TOP).lerp(_CLOUD_STORM_TOP,storm);
+ cloudsObj.mat.color.copy(_CLOUD_LIGHT_BASE).lerp(_CLOUD_STORM_BASE,storm);
+ cloudsObj.upperMat.opacity=Math.min(.88,cover*.9);
+ cloudsObj.mat.opacity=Math.min(.94,cover*.95);
+ cloudsObj.upperMat.emissiveIntensity=lightningFlash*.85;
+ cloudsObj.mat.emissiveIntensity=lightningFlash*.98;
+ const windMult=.55+storm*.95;
+ for(const c of cloudsObj.clouds){
+  c.group.position.x+=c.speed*windMult*dt;
+  if(c.group.position.x>36)c.group.position.x=-36;
+  c.group.position.y=c.baseY+Math.sin(t*.38+c.phase)*.14;
+  const localCover=Math.max(0,Math.min(1,(cover-c.appearAt)/.26));
+  const edgeFade=Math.max(0,1-Math.pow(Math.max(0,(Math.abs(c.group.position.x)-23)/13),1.5));
+  const s=c.baseScale*localCover*edgeFade;
+  c.group.visible=s>.04;
+  if(c.group.visible)c.group.scale.set(s*(1+storm*.18),s*(.85+storm*.15),s);
+ }
 }
 function buildRainSystem(){
- const count=1600;
+ const count=1900;
  const pos=new Float32Array(count*6);
+ const col=new Float32Array(count*6);
  const drops=new Float32Array(count*4);
+ const active=new Uint8Array(count);
+ const meta=new Float32Array(count*2);
  for(let i=0;i<count;i++){
-  const x=(Math.random()-.5)*44,y=Math.random()*15,z=(Math.random()-.5)*44,spd=19+Math.random()*8;
-  drops[i*4]=x;drops[i*4+1]=y;drops[i*4+2]=z;drops[i*4+3]=spd;
-  pos[i*6]=x;pos[i*6+1]=y;pos[i*6+2]=z;
-  pos[i*6+3]=x-.14;pos[i*6+4]=y+.72;pos[i*6+5]=z-.04;
+  const x=(Math.random()-.5)*46,z=(Math.random()-.5)*46,spd=16+Math.random()*11;
+  drops[i*4]=x;drops[i*4+1]=-20;drops[i*4+2]=z;drops[i*4+3]=spd;
+  meta[i*2]=Math.random();
+  meta[i*2+1]=.72+Math.random()*.64;
+  const gleam=.8+Math.random()*.22;
+  const ci=i*6;
+  col[ci]=.84*gleam;col[ci+1]=.94*gleam;col[ci+2]=1.0*gleam;
+  col[ci+3]=.40*gleam;col[ci+4]=.60*gleam;col[ci+5]=.80*gleam;
  }
  const geo=new THREE.BufferGeometry();
  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
- const matRain=new THREE.LineBasicMaterial({color:'#b8deff',transparent:true,opacity:.68});
+ geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+ const matRain=new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.68,depthWrite:false});
  const lines=new THREE.LineSegments(geo,matRain);
  lines.frustumCulled=false;
- return{lines,geo,drops,count,mat:matRain};
+ return{lines,geo,drops,active,meta,count,mat:matRain};
+}
+function stepRainParticles(rain,intensity,gust,dt,now,onHit){
+ const cx=controls?.target?.x||0,cz=controls?.target?.z||0;
+ const pos=rain.geo.attributes.position.array,drops=rain.drops,active=rain.active,meta=rain.meta;
+ const slant=(.5+intensity*2.4)*(1+gust*.35);
+ const spdMult=.68+intensity*.44;
+ const streakLen=.36+intensity*.52;
+ const frontShift=(rainSim?.frontPhase||0);
+ let activeCount=0;
+ rain.mat.opacity=.28+intensity*.48;
+ for(let i=0;i<rain.count;i++){
+  const di=i*4;
+  const seed=meta[i*2],lenM=meta[i*2+1];
+  const spatialWave=.5+.5*Math.sin((seed+frontShift)*Math.PI*2);
+  const thresh=seed*.74+spatialWave*.26;
+  const want=intensity>thresh;
+  if(!active[i]){
+   if(want&&Math.random()<Math.min(1,dt*(3.2+intensity*6.5))){
+    active[i]=1;
+    drops[di]=(Math.random()-.5)*46;
+    drops[di+1]=11.5+Math.random()*4.8;
+    drops[di+2]=(Math.random()-.5)*46;
+   }else{
+    const pi=i*6;
+    pos[pi]=0;pos[pi+1]=-999;pos[pi+2]=0;pos[pi+3]=0;pos[pi+4]=-999;pos[pi+5]=0;
+    continue;
+   }
+  }
+  activeCount++;
+  const windJitter=Math.sin(now*.0025+seed*12)*.18*intensity;
+  drops[di]+=(slant+windJitter)*dt;
+  drops[di+1]-=drops[di+3]*spdMult*dt;
+  const rx=cx+drops[di],ry=drops[di+1],rz=cz+drops[di+2];
+  const floorY=Math.max(0,terrainHeight(rx,rz))+.02;
+  if(ry<=floorY){
+   if(onHit&&Math.abs(drops[di])<19&&Math.abs(drops[di+2])<19)onHit(rx,floorY,rz);
+   if(want){
+    drops[di]=(Math.random()-.5)*46;
+    drops[di+1]=12.0+Math.random()*4.2;
+    drops[di+2]=(Math.random()-.5)*46;
+   }else{
+    active[i]=0;
+    const pi=i*6;
+    pos[pi]=0;pos[pi+1]=-999;pos[pi+2]=0;pos[pi+3]=0;pos[pi+4]=-999;pos[pi+5]=0;
+    continue;
+   }
+  }
+  const nrx=cx+drops[di],nry=drops[di+1],nrz=cz+drops[di+2];
+  const sx=(slant*.048)*lenM,sy=streakLen*lenM;
+  const pi=i*6;
+  pos[pi]=nrx;pos[pi+1]=nry;pos[pi+2]=nrz;
+  pos[pi+3]=nrx-sx;pos[pi+4]=nry+sy;pos[pi+5]=nrz-.035*lenM;
+ }
+ rain.geo.attributes.position.needsUpdate=true;
+ return activeCount;
+}
+function buildRainSplashes(count=52){
+ const group=new THREE.Group();
+ const geo=new THREE.RingGeometry(.045,.088,12);
+ geo.rotateX(-Math.PI/2);
+ const items=[];
+ for(let i=0;i<count;i++){
+  const mat=new THREE.MeshBasicMaterial({color:'#cce9ff',transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
+  const mesh=new THREE.Mesh(geo,mat);
+  mesh.visible=false;
+  group.add(mesh);
+  items.push({mesh,mat,active:false,age:0,life:.4});
+ }
+ return{group,items,cursor:0};
+}
+function spawnAmbientSplash(splashes,x,y,z,intensity){
+ if(!splashes||!splashes.items.length)return;
+ for(let step=0;step<splashes.items.length;step++){
+  const idx=(splashes.cursor+step)%splashes.items.length;
+  const sp=splashes.items[idx];
+  if(!sp.active){
+   splashes.cursor=(idx+1)%splashes.items.length;
+   sp.active=true;
+   sp.age=0;
+   sp.life=.28+Math.random()*.2;
+   sp.maxScale=1.6+intensity*1.8+Math.random()*.8;
+   sp.mesh.position.set(x,y+.025,z);
+   sp.mesh.scale.setScalar(.45);
+   sp.mesh.visible=true;
+   sp.mat.opacity=.55;
+   return;
+  }
+ }
+}
+function updateAmbientSplashes(splashes,dt){
+ if(!splashes)return 0;
+ let alive=0;
+ for(const sp of splashes.items){
+  if(!sp.active)continue;
+  sp.age+=dt;
+  const u=sp.age/sp.life;
+  if(u>=1){
+   sp.active=false;
+   sp.mesh.visible=false;
+   continue;
+  }
+  alive++;
+  sp.mesh.scale.setScalar(.45+u*sp.maxScale);
+  sp.mat.opacity=.52*(1-u);
+ }
+ return alive;
 }
 function buildTsunamiWave(){
  const g=new THREE.Group();
@@ -1909,7 +2965,7 @@ function buildTsunamiWave(){
   g.add(f);
   foamPuffs.push({mesh:f,baseZ:z,phase:i*.6});
  }
- g.position.set(32,0,-12);
+ g.position.set(76,0,-12);
  return{group:g,geo,baseY,foamPuffs,mat:waveMat};
 }
 function buildFloodSheet(color='#2a667d'){
@@ -1934,7 +2990,11 @@ function finishActiveDisaster(){
  world?.querySelector('#disaster-vignette')?.remove();
  const banner=$('#event-banner');
  if(banner){banner.textContent='';banner.classList.add('hidden')}
- const {casualties,departures,damage,buildingLoss}=ad.summary;
+ const {casualties,departures,damage,buildingLoss,sheltered=0,survived=0,survivalRate=100}=ad.summary;
+ const popBefore=ad.popBefore??state.population;
+ for(let i=cityPeople.length-1;i>=0;i--){
+  if(cityPeople[i].mode==='sheltered'){peopleGroup?.remove(cityPeople[i].mesh);cityPeople.splice(i,1)}
+ }
  const lostTotal=Math.min(state.population,casualties+departures);
  if(lostTotal>0){
   const vDrop=Math.min(state.visitors,Math.ceil(lostTotal*.5));
@@ -1943,28 +3003,131 @@ function finishActiveDisaster(){
   state.population=state.residents+state.visitors;
  }
  state.deaths+=casualties;
+ state.survived+=survived;
+ state.lastEvaluation={type:ad.type,name:d.name,popBefore,sheltered,survived,casualties,survivalRate};
  state.departures+=departures;
- state.trust=Math.max(0,state.trust-casualties*.35-departures*.12);
+ state.trust=Math.max(0,state.trust-casualties*.35-departures*.12+(sheltered>0&&casualties===0?4:0));
  state.disasters++;
- state.score+=Math.round(s.resilience*1.5);
+ state.score+=Math.round(s.resilience*1.5+(survivalRate>=90?50:0));
  state.damaged+=damage;
  state.day+=7;
+ if(ad.type==='rain'||ad.type==='tsunami'){
+  for(const b of state.buildings.values()){
+   if(b.status==='destroyed')continue;
+   if(ad.type==='rain'&&b.isDrained)continue;
+   const depthTarget=ad.type==='tsunami'?(b.isDrained?.36:.78):.58;
+   b.waterDepth=Math.max(b.waterDepth||0,depthTarget);
+   b.floodDays=0;
+  }
+  if(ad.type==='tsunami')toast('🌊 Tsunami left floodwater in the city! Click ▤ Storm Nala / 💧 Pump to play Drainage Game & clear water fast!',4200);
+ }
  state.nextDisaster=ad.type==='rain'?'quake':ad.type==='quake'?'tsunami':'rain';
  state.disasterDay=state.day+30;
  updateDayNightLighting(performance.now(),true);
  updateUI();
+ syncPuddleAndUtilityMeshes(performance.now());
  refreshCampaignGoals();
  if(checkWinLoss(true))return;
- showDisasterReport(d,casualties,departures,damage,buildingLoss);
+ showDisasterReport(d,ad.summary);
+}
+function beginDisasterImpact(ad,now){
+ ad.phase='impact';
+ ad.startTime=now;
+ ad.lastFrame=now;
+ const total3D=Math.max(1,cityPeople.length);
+ const sheltered3D=cityPeople.filter(p=>p.mode==='sheltered').length;
+ const popBefore=ad.popBefore;
+ const sheltered=ad.shelters.length>0&&popBefore>0
+  ?Math.min(popBefore,ad.totalShelterCap,Math.round(popBefore*(sheltered3D/total3D)))
+  :0;
+ const exposed=Math.max(0,popBefore-sheltered);
+ const s=ad.stats;
+ const hospitalMitigation=Math.min(.48,(s.counts.hospital||0)*.12+(s.resilience||0)*.0025);
+ const baseRate=ad.type==='tsunami'?.42:ad.type==='quake'?.34:.30;
+ let casualties=0;
+ if(exposed>0){
+  const rawFromHomes=Math.round((ad.rawHomeCasualties||0)*(exposed/Math.max(1,popBefore)));
+  casualties=Math.max(
+   (ad.summary.buildingLoss>0||ad.summary.damage>0||ad.type==='tsunami')?Math.min(exposed,Math.max(1,Math.round(exposed*.12))):0,
+   Math.round((exposed*baseRate+rawFromHomes)*(1-hospitalMitigation))
+  );
+  casualties=Math.min(exposed,Math.max(0,casualties));
+ }
+ const departures=Math.min(Math.max(0,popBefore-casualties),Math.round((popBefore-casualties)*(.04+ad.summary.damage*.004+ad.summary.buildingLoss*.01)));
+ const survived=Math.max(0,popBefore-casualties);
+ const survivalRate=popBefore>0?Math.round((survived/popBefore)*100):100;
+ ad.summary={...ad.summary,sheltered,exposed,survived,casualties,departures,survivalRate};
+ ad.markedCasualties=casualties>0;
+
+ const unshelteredPeople=cityPeople.filter(p=>p.mode!=='sheltered');
+ const drownTarget=casualties>0&&unshelteredPeople.length>0
+  ?Math.min(unshelteredPeople.length,Math.max(1,Math.round(unshelteredPeople.length*(casualties/Math.max(1,exposed)))))
+  :0;
+ for(let i=0;i<unshelteredPeople.length;i++){
+  const cp=unshelteredPeople[i];
+  cp.mode='panic';
+  cp.markedCasualty=i<drownTarget;
+  if(ad.type==='tsunami')cp.target={x:Math.max(-22,cp.mesh.position.x-8),z:cp.mesh.position.z+(Math.random()-.5)*4};
+  else cp.target=pickCityWalkPoint();
+ }
+
+ effectsGroup?.clear();
+ ad.beacons=[];
+ if(ad.type==='rain'){
+  ad.clouds=buildStormClouds();
+  ad.rain=buildRainSystem();
+  ad.flood=buildFloodSheet('#285e74');
+  effectsGroup.add(ad.clouds.group,ad.rain.lines,ad.flood.mesh);
+ }else if(ad.type==='tsunami'){
+  ad.wave=buildTsunamiWave();
+  ad.flood=buildFloodSheet('#1e6e8f');
+  effectsGroup.add(ad.wave.group,ad.flood.mesh);
+ }
+ const banner=$('#event-banner');
+ if(banner){banner.textContent=ad.def.banner;banner.classList.remove('hidden','evac')}
+ const vig=$('#world')?.querySelector('#disaster-vignette');
+ if(vig)vig.className=`disaster-vignette ${ad.type}`;
+ playDisasterAudio(ad.type);
+ toast(`${ad.def.icon} ${ad.def.name} striking the city! (${sheltered}/${popBefore} sheltered)`,3200);
 }
 function updateActiveDisaster(now){
  if(!activeDisaster||activeDisaster.completed)return;
  const ad=activeDisaster;
  const dt=Math.min(.06,Math.max(.001,(now-ad.lastFrame)/1000));
  ad.lastFrame=now;
+ const t=now*.001;
+ if(ad.phase==='warning'){
+  const warnElapsed=now-ad.warningStart;
+  const remMs=Math.max(0,ad.warningDuration-warnElapsed);
+  const remSec=Math.max(1,Math.ceil(remMs/1000));
+  ad.skyWeight=Math.min(.28,(warnElapsed/ad.warningDuration)*.28);
+  const sheltered3D=cityPeople.filter(p=>p.mode==='sheltered').length;
+  const total3D=cityPeople.length;
+  const banner=$('#event-banner');
+  if(banner){
+   banner.classList.remove('hidden');
+   banner.classList.add('evac');
+   banner.textContent=ad.shelters.length>0
+    ?`🚨 EVACUATION ALARM · ${ad.def.name.toUpperCase()} IN ${remSec}s · ${sheltered3D}/${total3D} INSIDE SAFE SHELTERS`
+    :`🚨 EVACUATION ALARM · ${ad.def.name.toUpperCase()} IN ${remSec}s · NO SAFE SHELTER BUILT!`;
+  }
+  if(now-ad.lastAlarmAt>=1050){
+   ad.lastAlarmAt=now;
+   playEvacuationAlarm();
+  }
+  if(ad.beacons){
+   for(const bMesh of ad.beacons){
+    const pulse=1+Math.sin(t*8)*.16;
+    bMesh.scale.set(pulse,1,pulse);
+   }
+  }
+  if(warnElapsed>=ad.warningDuration){
+   beginDisasterImpact(ad,now);
+  }
+  return;
+ }
  const elapsed=now-ad.startTime;
  const p=Math.min(1,elapsed/ad.duration);
- const t=now*.001;
  ad.skyWeight=p<.14?p/.14:p>.84?Math.max(0,(1-p)/.16):1;
  disasterShake.set(0,0,0);
 
@@ -1978,34 +3141,13 @@ function updateActiveDisaster(now){
   }
   if(ad.clouds){
    const fade=p<.15?p/.15:p>.84?(1-p)/.16:1;
-   ad.clouds.mat.opacity=.92*fade;
-   ad.clouds.mat.emissiveIntensity=ad.lightningFlash*.95;
-   for(const c of ad.clouds.clouds){
-    c.group.position.x+=c.speed*dt;
-    if(c.group.position.x>30)c.group.position.x=-30;
-   }
+   updateStormCloudVisuals(ad.clouds,fade,1,dt,now,ad.lightningFlash);
   }
   if(ad.rain){
    const fade=p<.1?p/.1:p>.86?(1-p)/.14:1;
-   ad.rain.mat.opacity=.7*fade;
-   const cx=controls?.target?.x||0,cz=controls?.target?.z||0;
-   const pos=ad.rain.geo.attributes.position.array,drops=ad.rain.drops;
-   for(let i=0;i<ad.rain.count;i++){
-    const di=i*4;
-    drops[di]+=2.8*dt;
-    drops[di+1]-=drops[di+3]*dt;
-    if(drops[di+1]<0){
-     if(Math.random()<.009&&ad.floodLevel>-.05&&p<.86)spawnWaterSplash(cx+drops[di],Math.max(.03,ad.floodLevel+.02),cz+drops[di+2]);
-     drops[di]=(Math.random()-.5)*44;
-     drops[di+1]=13+Math.random()*3;
-     drops[di+2]=(Math.random()-.5)*44;
-    }
-    const rx=cx+drops[di],ry=drops[di+1],rz=cz+drops[di+2];
-    const pi=i*6;
-    pos[pi]=rx;pos[pi+1]=ry;pos[pi+2]=rz;
-    pos[pi+3]=rx-.15;pos[pi+4]=ry+.74;pos[pi+5]=rz-.05;
-   }
-   ad.rain.geo.attributes.position.needsUpdate=true;
+   stepRainParticles(ad.rain,fade,Math.sin(t*.7)*.45,dt,now,(rx,floorY,rz)=>{
+    if(Math.random()<.03&&ad.floodLevel>-.05&&p<.86)spawnWaterSplash(rx,Math.max(floorY,ad.floodLevel+.02),rz);
+   });
   }
   if(ad.lightningFlash>0)ad.lightningFlash=Math.max(0,ad.lightningFlash-dt*5.5);
   else if(p>.12&&p<.82&&Math.random()<dt*.55){ad.lightningFlash=1;playThunderSound(1);disasterShake.set((Math.random()-.5)*.08,.04,(Math.random()-.5)*.08)}
@@ -2035,13 +3177,13 @@ function updateActiveDisaster(now){
  }else if(ad.type==='tsunami'){
   if(p<.72){
    const wt=p/.72;
-   ad.waveX=30-wt*56;
-   ad.waveAmp=p<.15?p/.15:p>.64?Math.max(.35,1-(p-.64)/.08):1;
-   ad.floodLevel=.54*ad.waveAmp;
+   ad.waveX=76-wt*92;
+   ad.waveAmp=p<.16?(.35+(p/.16)*.65):p>.64?Math.max(.35,1-(p-.64)/.08):1;
+   ad.floodLevel=ad.waveX<=52?.54*ad.waveAmp:-.35;
   }else{
    const rt=(p-.72)/.28;
-   ad.waveX=-26-rt*8;
-   ad.waveAmp=Math.max(0,1-rt*1.4);
+   ad.waveX=-16+rt*72;
+   ad.waveAmp=Math.max(0,1-rt*1.35);
    ad.floodLevel=.54*(1-rt)-rt*.35;
   }
   if(ad.wave){
@@ -2162,25 +3304,26 @@ function disaster(type){
  const d=defs[type],s=getStats();
  const baseHazard=type==='rain'?44:type==='quake'?48:54;
  const plan=[];
- let damage=0,casualties=0,departures=0,buildingLoss=0;
+ let damage=0,rawHomeCasualties=0,buildingLoss=0;
  for(const b of state.buildings.values()){
   if(b.status==='destroyed'||b.status==='damaged'||isDisasterImmune(b))continue;
   const dist=districtAt(b.c,b.r),risk=districtDefs[dist].risk[type]||20;
   let mitigation=0;
-  if(type==='rain')mitigation=((s.counts.drain||0)*6+(s.counts.pump||0)*8+(s.counts.wetland||0)*9+(s.counts.park||0)*4);
-  if(type==='quake')mitigation=((s.counts.quake||0)*12+(b.id==='shelter'||b.id==='hospital'?12:0));
-  if(type==='tsunami')mitigation=((s.counts.seawall||0)*11+(s.counts.wetland||0)*8+(s.counts.shelter||0)*7);
+  if(type==='rain')mitigation=((s.counts.drain||0)*6+(s.counts.pump||0)*8+(s.counts.wetland||0)*9+(s.counts.park||0)*4+(b.isDrained?(isDrivableRoad(b)?30:12):0));
+  if(type==='quake')mitigation=((s.counts.quake||0)*12+(b.id==='hospital'?12:0));
+  if(type==='tsunami')mitigation=((s.counts.seawall||0)*11+(s.counts.wetland||0)*8);
   const severity=Math.max(8,Math.round(baseHazard+risk*.55-mitigation-(s.resilience||0)*.12));
   const wp=worldPos(b.c,b.r);
   let targetStatus=null;
-  const destroyChance=severity>=52?Math.min(.42,(severity-44)*.014)*(b.id==='road'?.45:1):0;
+  const roadRainMult=type==='rain'&&isDrivableRoad(b)&&b.isDrained?.12:isDrivableRoad(b)?.45:1;
+  const destroyChance=severity>=52?Math.min(.42,(severity-44)*.014)*roadRainMult:0;
   const damageChance=severity>=36?Math.min(.55,(severity-28)*.018):0;
   if(Math.random()<destroyChance)targetStatus='destroyed',buildingLoss++;
   else if(Math.random()<damageChance)targetStatus='damaged',damage++;
   if(targetStatus)plan.push({b,targetStatus,x:wp.x,t:.2+Math.random()*.48,triggered:false});
   if(b.id==='home'||b.id==='hotel'){
    const weight=targetStatus==='destroyed'?4.8:targetStatus==='damaged'?2.1:.9;
-   casualties+=Math.round((severity/100)*weight);
+   rawHomeCasualties+=Math.round((severity/100)*weight);
   }
  }
  if(!plan.length&&state.buildings.size>0&&s.resilience<65){
@@ -2191,66 +3334,98 @@ function disaster(type){
    buildingLoss++;
   }
  }
- const shelter=(s.counts.shelter||0)*180,hospital=(s.counts.hospital||0)*300;
- casualties=Math.max(0,Math.round(casualties-(shelter+hospital)*.06));
- if(state.population>0&&(buildingLoss>0||damage>0||type==='tsunami')&&s.resilience<75){
-  casualties=Math.max(casualties,Math.min(state.population,Math.max(2,Math.round(state.population*.09))));
- }
- casualties=Math.min(state.population,casualties);
- departures=Math.min(Math.max(0,state.population-casualties),Math.round(state.population*(.05+damage*.004+buildingLoss*.01)));
+
+ const shelters=[...state.buildings.values()].filter(b=>b.id==='shelter'&&b.status==='operational');
+ const totalShelterCap=shelters.length*SHELTER_CAPACITY;
+ const popBefore=state.population;
+ const shelterFraction=shelters.length>0?(popBefore>0?Math.min(1,totalShelterCap/popBefore):1):0;
 
  clearPlacementGhost();
  effectsGroup?.clear();
  closeModal();
- if(state.population>0&&peopleGroup){
-  while(cityPeople.length<Math.min(20,Math.max(10,Math.round(state.population/5)))){
+
+ const beacons=[];
+ for(const sh of shelters){
+  const wp=worldPos(sh.c,sh.r),gy=terrainHeight(wp.x,wp.z)+.06;
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.52,.66,24),new THREE.MeshBasicMaterial({color:'#5de1d2',transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2;
+  ring.position.set(wp.x,gy,wp.z);
+  effectsGroup?.add(ring);
+  beacons.push(ring);
+ }
+
+ if((state.population>0||state.buildings.size>0)&&peopleGroup){
+  const wantPeople=popBefore>0?Math.min(34,Math.max(10,Math.round(popBefore/5))):4;
+  while(cityPeople.length<wantPeople){
    const mesh=makePersonMesh(Math.floor(Math.random()*12));
-   const start=Math.random()<.4?{x:(Math.random()-.5)*14,z:ROAD_FRONT_EDGE+.16}:pickCityWalkPoint();
+   const start=pickHomeOrHotelOrigin();
    mesh.position.set(start.x,.032,start.z);
    peopleGroup.add(mesh);
-   cityPeople.push({mesh,target:pickCityWalkPoint(),speed:.85+Math.random()*.45,phase:Math.random()*Math.PI*2,mode:'panic',timer:0,vx:0,vz:0,markedCasualty:false});
+   cityPeople.push({mesh,target:pickCityWalkPoint(),speed:.85+Math.random()*.45,phase:Math.random()*Math.PI*2,mode:'walk',timer:0,vx:0,vz:0,markedCasualty:false});
   }
-  const drownTarget=casualties>0?Math.min(cityPeople.length,Math.max(3,Math.min(14,Math.ceil(casualties/2)))):0;
+  const evacSlots=Math.round(cityPeople.length*shelterFraction);
   for(let i=0;i<cityPeople.length;i++){
-   cityPeople[i].mode='panic';
-   cityPeople[i].markedCasualty=i<drownTarget;
-   if(type==='tsunami')cityPeople[i].target={x:Math.max(-22,cityPeople[i].mesh.position.x-8),z:cityPeople[i].mesh.position.z+(Math.random()-.5)*4};
-   else cityPeople[i].target=pickCityWalkPoint();
+   const cp=cityPeople[i];
+   cp.mesh.visible=true;
+   cp.markedCasualty=false;
+   if(i<evacSlots){
+    const targetSh=nearestOperationalShelter(cp.mesh.position.x,cp.mesh.position.z,shelters);
+    if(targetSh){
+     const swp=worldPos(targetSh.c,targetSh.r);
+     cp.mode='evacuate';
+     cp.target={x:swp.x+(Math.random()-.5)*.18,z:swp.z+(Math.random()-.5)*.18};
+     continue;
+    }
+   }
+   cp.mode='panic';
+   cp.target=type==='tsunami'
+    ?{x:Math.max(-22,cp.mesh.position.x-8),z:cp.mesh.position.z+(Math.random()-.5)*4}
+    :pickCityWalkPoint();
   }
  }
 
  const now=performance.now();
  activeDisaster={
-  type,def:d,stats:s,startTime:now,lastFrame:now,duration:type==='quake'?6400:type==='tsunami'?7800:7200,
+  type,def:d,stats:s,phase:'warning',warningStart:now,warningDuration:5000,lastAlarmAt:now,
+  startTime:now,lastFrame:now,duration:type==='quake'?6400:type==='tsunami'?7800:7200,
   skyWeight:0,lightningFlash:0,floodLevel:-1,waveX:32,waveAmp:1,
-  clouds:null,rain:null,flood:null,wave:null,
+  clouds:null,rain:null,flood:null,wave:null,beacons,
+  shelters,totalShelterCap,popBefore,rawHomeCasualties,
   plan,collapsing:[],smokeSites:[],debris:[],puffs:[],splashes:[],rings:[],
-  markedCasualties:casualties>0,completed:false,
-  summary:{casualties,departures,damage,buildingLoss}
+  markedCasualties:false,completed:false,
+  summary:{sheltered:0,exposed:popBefore,survived:popBefore,casualties:0,departures:0,survivalRate:100,damage,buildingLoss}
  };
- if(type==='rain'){
-  activeDisaster.clouds=buildStormClouds();
-  activeDisaster.rain=buildRainSystem();
-  activeDisaster.flood=buildFloodSheet('#285e74');
-  effectsGroup.add(activeDisaster.clouds.group,activeDisaster.rain.lines,activeDisaster.flood.mesh);
- }else if(type==='tsunami'){
-  activeDisaster.wave=buildTsunamiWave();
-  activeDisaster.flood=buildFloodSheet('#1e6e8f');
-  effectsGroup.add(activeDisaster.wave.group,activeDisaster.flood.mesh);
- }
  const banner=$('#event-banner');
- if(banner){banner.textContent=d.banner;banner.classList.remove('hidden')}
+ if(banner){banner.textContent=`🚨 EVACUATION ALARM · ${d.name.toUpperCase()} IN 5s`;banner.classList.remove('hidden');banner.classList.add('evac')}
  const world=$('#world');
  if(world&&!world.querySelector('#disaster-vignette')){
   const vig=document.createElement('div');
   vig.id='disaster-vignette';
-  vig.className=`disaster-vignette ${type}`;
+  vig.className='disaster-vignette evac';
   world.appendChild(vig);
  }
- playDisasterAudio(type);
- toast(`${d.icon} ${d.name} hitting the city!`,3200);
+ playEvacuationAlarm();
+ toast(`🚨 ${d.name} warning! Evacuating citizens to Safe Shelters (5s)...`,3500);
 }
-function showDisasterReport(d,casualties,departures,damage,buildingLoss){openModal(`${d.icon} ${d.name} // AFTER-ACTION REPORT`,`<div class="disaster-result"><small>CITY SURVIVAL REPORT</small><br><strong>${state.population}</strong><p>Residents remaining</p></div><p>Disaster deaths: <b class="bad">${casualties}</b><br>Residents departed: <b class="bad">${departures}</b><br>Buildings damaged: <b>${damage}</b><br>Buildings destroyed: <b>${buildingLoss}</b></p><div class="damage-list">Critical services need immediate repair. Damaged and destroyed structures appear in ruins until repaired or removed.</div>`,[{label:'VIEW DAMAGE'},{label:'BEGIN RECOVERY',primary:true,run:()=>{checkWinLoss();return true}}])}
+function showDisasterReport(d,summary){
+ const {sheltered=0,survived=0,casualties=0,departures=0,damage=0,buildingLoss=0,survivalRate=100}=summary||{};
+ const grade=survivalRate>=98?'A+ · EXCELLENT EVACUATION':survivalRate>=85?'A · STRONG SHELTER COVERAGE':survivalRate>=65?'B · PARTIAL PROTECTION':survivalRate>=40?'C · HEAVY CASUALTIES':'F · BUILD SAFE SHELTERS!';
+ openModal(`${d.icon} ${d.name} // CALAMITY EVALUATION`,`
+  <div class="disaster-result">
+   <small>CALAMITY SURVIVAL METRIC · ${grade}</small><br>
+   <strong>${survivalRate}% SURVIVED</strong>
+   <p>${survived.toLocaleString('en-IN')} survived · ${casualties.toLocaleString('en-IN')} died · ${state.population.toLocaleString('en-IN')} remaining</p>
+  </div>
+  <div class="eval-grid">
+   <div><small>SHELTERED SAFE</small><b class="good">${sheltered}</b></div>
+   <div><small>SURVIVED</small><b class="good">${survived}</b></div>
+   <div><small>CALAMITY DEATHS</small><b class="bad">${casualties}</b></div>
+   <div><small>DEPARTED</small><b>${departures}</b></div>
+  </div>
+  <p>Buildings damaged: <b>${damage}</b> · Buildings destroyed: <b>${buildingLoss}</b></p>
+  <div class="damage-list">Safe Shelters and Intel Offices are 100% immune to calamities. Place Safe Shelters near homes so everyone evacuates before impact.</div>
+ `, [{label:'VIEW DAMAGE'},{label:'BEGIN RECOVERY',primary:true,run:()=>{checkWinLoss();return true}}]);
+}
 function showForecast(){const order={rain:{name:'EXTREME MONSOON',icon:'🌧️',text:'Low-lying Riverside land is exposed.'},quake:{name:'EARTHQUAKE WARNING',icon:'〰️',text:'Old Town and dense blocks require seismic protection.'},tsunami:{name:'COASTAL SURGE',icon:'🌊',text:'Coastal homes need walls and shelters.'}};const d=order[state.nextDisaster];openModal(`${d.icon} ${d.name} // 30-DAY FORECAST`,`<p>${d.text}</p><p>District risk is already visible on the map. Build protection before Day ${state.disasterDay}.</p><div class="forecast-progress"><i style="width:${getStats().resilience}%"></i></div><p>Estimated preparation: <b>${getStats().resilience}%</b></p>`,[{label:'PREPARE',primary:true,run:()=>true},{label:'TRIGGER TEST',run:()=>{disaster(state.nextDisaster);return true}}])}
 function showChunkModal(chunkId){
  const [cx,cz]=chunkId.split(',').map(Number),price=chunkPrice(cx,cz),ring=Math.max(Math.abs(cx),Math.abs(cz));
@@ -2283,6 +3458,47 @@ function updateLockedTiles(){
  refreshChunkBorders();
 }
 function updateChunkGround(){rebuildTerrainMesh()}
+function isDrainageBuilding(b){return Boolean(b&&(b.id==='drain'||b.id==='pump'))}
+function hasCityFloodWater(){
+ for(const x of state.buildings.values()){
+  if(x.status!=='destroyed'&&(x.waterDepth||0)>.08)return true;
+ }
+ return false;
+}
+function shouldOpenDrainageMiniGame(b){
+ return isDrainageBuilding(b)&&b.status==='operational'&&((b.waterDepth||0)>.08||hasCityFloodWater());
+}
+function launchDrainagePipeGame(b){
+ if(!b)return;
+ const floodedCount=[...state.buildings.values()].filter(x=>x.status!=='destroyed'&&(x.waterDepth||0)>.08).length;
+ playSfx('modal');
+ openDrainagePipeMiniGame({
+  buildingLabel:`${allTools[b.id]?.name||'DRAINAGE'} (${b.c+1}, ${b.r+1})`,
+  floodedCount,
+  playSound:name=>playSfx(name),
+  onInspect:()=>showBuildingModal(b),
+  onSolved:()=>{
+   let cleared=0,reduced=0;
+   for(const x of state.buildings.values()){
+    if(x.status==='destroyed'||(x.waterDepth||0)<=0)continue;
+    const dist=Math.max(Math.abs(x.c-b.c),Math.abs(x.r-b.r));
+    if(x.isDrained||dist<=8){
+     x.waterDepth=0;
+     x.floodDays=0;
+     cleared++;
+    }else{
+     x.waterDepth=Math.max(0,(x.waterDepth||0)-.45);
+     if(x.waterDepth<.05)x.waterDepth=0;
+     x.floodDays=Math.max(0,(x.floodDays||0)*.25);
+     reduced++;
+    }
+   }
+   syncPuddleAndUtilityMeshes(performance.now());
+   updateUI();
+   toast(cleared>0?`💧 Pipe flow connected! Drained ${cleared} tile(s)${reduced>0?` & pumped down ${reduced} more`:''}.`:'💧 Drainage pipe flow connected cleanly!');
+  }
+ });
+}
 function showBuildingModal(b){
  const house=b.id==='home'?houseTypes[b.variant||'small']:null,road=b.id==='road'?roadTypes[b.variant||'auto']:null,name=house?.name||road?.name||allTools[b.id]?.name||b.id.toUpperCase(),repairCost=Math.round((house?.cost||road?.cost||allTools[b.id]?.cost||500)*.35),refund=(b.paidCost??0)+(b.signalCost||0);
  const cap=getBuildingCapacity(b),val=getBuildingCityValue(b),isRoad=isDrivableRoad(b);
@@ -2299,10 +3515,19 @@ function showBuildingModal(b){
   }
  }
  if(b.status!=='operational')actions.push({label:`REPAIR · ₹ ${repairCost}`,primary:true,run:()=>{if(state.money<repairCost){playSfx('error');toast('Not enough city funds');return false}state.money-=repairCost;setBuildingStatus(b,'operational');updateUI();playSfx('repair');toast('Building repaired');return true}});
+ if(isDrainageBuilding(b)&&b.status==='operational'){
+  actions.push({label:'🔧 PIPE MINI-GAME',primary:true,run:()=>{launchDrainagePipeGame(b);return false}});
+ }
  if(!actions.length)actions.push({label:'CLOSE',primary:true});
  const capLine=cap.housing>0?`<p>Housing capacity: <b class="good">+${cap.housing} residents</b></p>`:cap.hotel>0?`<p>Hotel capacity: <b class="good">+${cap.hotel} visitors</b></p>`:'';
+ const isIntel=b.id==='intel'||b.id==='model:intel-office';
+ const isShelter=b.id==='shelter';
  const immune=isDisasterImmune(b);
- const valLine=`<p>City Value contribution: <b class="good">+${val.toLocaleString('en-IN')}</b>${immune?' · <b class="good">+₹2,000 every 3 days</b>':''}</p>${immune?'<p>Calamity protection: <b class="good">IMMUNE TO ALL DISASTERS</b></p>':''}`;
+ const valLine=`<p>City Value contribution: <b class="good">+${val.toLocaleString('en-IN')}</b>${isIntel?' · <b class="good">+₹2,000 every 3 days</b>':''}</p>${immune?'<p>Calamity protection: <b class="good">IMMUNE TO ALL DISASTERS</b></p>':''}${isShelter?`<p>Evacuation shelter: <b class="good">Protects up to ${SHELTER_CAPACITY} residents during alarms</b></p>`:''}`;
+ const uP=b.powerUse||0,uW=b.waterUse||0;
+ const utilLine=(uP>0||uW>0||b.id==='power'||b.id==='water')?`<p>Utilities (via road): ⚡ <b class="${b.hasPower?'good':'bad'}">${b.id==='power'?'+50 supply':`${uP} use · ${b.hasPower?'POWERED':b.roadConnected?'LOW POWER':'NO ROAD'}`}</b> · 💧 <b class="${b.hasWater?'good':'bad'}">${b.id==='water'?'+45 supply':`${uW} use · ${b.hasWater?'WATERED':b.roadConnected?'LOW WATER':'NO ROAD'}`}</b></p>`:'';
+ const wPct=Math.round((b.waterDepth||0)*100);
+ const drainLine=`<p>Drainage: <b class="${b.isDrained?'good':'warn'}">${b.isDrained?'CONNECTED ✓ (Drains water & shields road)':'NONE'}</b>${wPct>5?` · Standing water: <b class="${!b.isDrained&&isRoad?'bad':'warn'}">${wPct}%${isRoad&&!b.isDrained?` (${(b.floodDays||0).toFixed(1)}/1.5d to washout)`:''}</b>`:''}</p>`;
  const rInfo=isRoad?(roadTraffic.get(key(b.c,b.r))||{cars:0,waiting:0,ratio:0}):null;
  const loadPct=rInfo?Math.min(100,Math.round(rInfo.ratio*100)):0;
  const wearPct=Math.round(b.wear||0);
@@ -2311,7 +3536,7 @@ function showBuildingModal(b){
  const trafficLine=isRoad?`<p>Traffic load: <b class="${loadPct>=75?'bad':'good'}">${loadPct}% (${rInfo.cars} cars)</b> · Road wear: <b>${wearPct}%</b></p>${signalTimingHtml}`:'';
  const refundLine=refund>0?`<p>Removal refund: <b class="good">₹ ${refund.toLocaleString('en-IN')} (100%)</b></p>`:`<p>Starter structure · <b>₹ 0 paid</b> (can be moved or removed)</p>`;
  const modeHint=state.mode==='view'?`<p style="color:#8ea6b5">Switch to <b>EDIT</b> mode to move or remove this structure.</p>`:'';
- openModal(`${name.toUpperCase()} // ${b.status.toUpperCase()}`,`<p>District: <b>${districtDefs[b.dist].name}</b></p><p>Tile: ${b.c+1} / ${b.r+1}</p><p>Status: <b>${b.status}</b></p><p>${house?.desc||road?.desc||allTools[b.id]?.desc||''}</p>${capLine}${valLine}${trafficLine}${refundLine}${modeHint}`,actions);
+ openModal(`${name.toUpperCase()} // ${b.status.toUpperCase()}`,`<p>District: <b>${districtDefs[b.dist].name}</b></p><p>Tile: ${b.c+1} / ${b.r+1}</p><p>Status: <b>${b.status}</b></p><p>${house?.desc||road?.desc||allTools[b.id]?.desc||''}</p>${capLine}${valLine}${utilLine}${drainLine}${trafficLine}${refundLine}${modeHint}`,actions);
  if(isRoad&&b.hasSignal){
   $('#modal-root').querySelectorAll('[data-sig-mode]').forEach(btn=>btn.onclick=()=>{
    b.signalMode=btn.dataset.sigMode;
@@ -2381,9 +3606,9 @@ function renderDistricts(){
  panel.querySelectorAll('[data-level-chunk]').forEach(b=>b.onclick=()=>levelChunk(b.dataset.levelChunk));
 }
 
-function campaignGoals(){const s=getStats();return[{label:'Housing & hotel cap · 600',value:s.totalCapacity,done:s.totalCapacity>=600},{label:'Jobs · 500',value:s.jobs,done:s.jobs>=500},{label:'Power · 50%',value:`${s.power}%`,done:s.power>=50},{label:'Connected water · 50%',value:`${s.water}%`,done:state.waterSolved&&s.water>=50},{label:'Green cover · 30%',value:`${s.green}%`,done:s.green>=30},{label:'Health · 50%',value:`${s.health}%`,done:s.health>=50},{label:'Resilience · 50',value:s.resilience,done:s.resilience>=50},{label:'Population · 501+',value:state.population,done:state.population>500}]}
+function campaignGoals(){const s=getStats();return[{label:'City Value · 10,000',value:s.cityValue.toLocaleString('en-IN'),done:s.cityValue>=10000},{label:'Housing & hotel cap · 600',value:s.totalCapacity,done:s.totalCapacity>=600},{label:'Jobs · 500',value:s.jobs,done:s.jobs>=500},{label:'Power · 50%',value:`${s.power}%`,done:s.power>=50},{label:'Connected water · 50%',value:`${s.water}%`,done:state.waterSolved&&s.water>=50},{label:'Green cover · 30%',value:`${s.green}%`,done:s.green>=30},{label:'Health · 50%',value:`${s.health}%`,done:s.health>=50},{label:'Resilience · 50',value:s.resilience,done:s.resilience>=50},{label:'Population · 501+',value:state.population,done:state.population>500}]}
 function campaignGoalMarkup(){return campaignGoals().map(goal=>`<div class="campaign-goal ${goal.done?'complete':''}"><span>${goal.done?'✓':'○'} ${goal.label}</span><b>${goal.value}</b></div>`).join('')}
-function refreshCampaignGoals(){const panel=$('#campaign-goals');if(panel)panel.innerHTML='<div class="panel-head"><span>CITY GOALS</span><span>'+campaignGoals().filter(goal=>goal.done).length+'/8</span></div>'+campaignGoalMarkup()}
+function refreshCampaignGoals(){const panel=$('#campaign-goals');const goals=campaignGoals();if(panel)panel.innerHTML='<div class="panel-head"><span>CITY GOALS</span><span>'+goals.filter(goal=>goal.done).length+'/'+goals.length+'</span></div>'+campaignGoalMarkup()}
 
 function updateUI(){
  const s=getStats();
@@ -2396,14 +3621,31 @@ function updateUI(){
  $('#day').textContent=String(state.day).padStart(2,'0');
  if($('#trust'))$('#trust').textContent=`${Math.round(state.trust)}%`;
  if($('#resilience'))$('#resilience').textContent=s.resilience;
- for(const [id,v] of [['power',s.power],['water',s.water],['green',s.green],['health',s.health],['traffic',s.trafficFlow]]){if($(`#${id}-value`))$(`#${id}-value`).textContent=`${v}%`;if($(`#${id}-bar`))$(`#${id}-bar`).style.width=`${v}%`}
+ for(const [id,v] of [['power',s.power],['water',s.water],['green',s.green],['health',s.health],['traffic',s.trafficFlow]]){
+  const extra=id==='power'?` (${s.powerSupply}/${s.powerDemand})`:id==='water'?` (${s.waterSupply}/${s.waterDemand})`:'';
+  if($(`#${id}-value`))$(`#${id}-value`).textContent=`${v}%${extra}`;
+  if($(`#${id}-bar`))$(`#${id}-bar`).style.width=`${v}%`;
+ }
+ const ws=$('#water-status');
+ if(ws){
+  const wOnline=s.waterSupply>0&&s.water>=50;
+  ws.textContent=wOnline?'ONLINE':s.waterSupply>0?'LOW SUPPLY':'OFFLINE';
+  ws.classList.toggle('online',wOnline);
+ }
  const tWrap=$('#traffic-bar')?.parentElement;if(tWrap){tWrap.classList.toggle('warn',s.trafficFlow<75&&s.trafficFlow>=45);tWrap.classList.toggle('jam',s.trafficFlow<45)}
  if($('#population-panel')){
   const inflowOk=(s.connectedCapacity>0&&state.population<s.connectedCapacity)||s.dayVisitorCap>0;
   const inflowLabel=state.buildings.size===0?'EMPTY CITY':s.connectedCityValue<=0&&s.connectedCapacity<=0?'CONNECT ROADS':s.trafficFlow<35?'DELAYED · GRIDLOCK':s.connectedHousing===0&&s.dayVisitorCap>0?'DAY VISITORS · ADD HOMES':inflowOk?'VISITORS & RESIDENTS':s.connectedCapacity<s.totalCapacity?`${s.connectedCapacity}/${s.totalCapacity} LINKED`:'AT CAPACITY';
   const nextIntelDays=3-(state.day%3);
   const intelBadge=s.intelCount>0?`<div class="value-yield intel"><span>🏢 INTEL OFFICES (${s.intelCount})</span><b>+₹ ${(s.intelCount*2000).toLocaleString('en-IN')} IN ${nextIntelDays}d</b></div>`:'';
-  $('#population-panel').innerHTML=`<div class="panel-head"><span>POPULATION</span><span>${state.population}/${s.totalCapacity} CAP</span></div><div class="population-grid"><div><small>RESIDENTS</small><b>${state.residents}</b></div><div><small>VISITORS</small><b>${state.visitors}</b></div><div><small>CAPACITY</small><b>${s.totalCapacity}</b></div><div><small>JOBS</small><b>${s.jobs}</b></div></div><div class="highway-inflow"><span>HIGHWAY INFLOW</span><b class="${state.buildings.size===0||(s.connectedCityValue<=0&&s.connectedCapacity<=0)||s.trafficFlow<45?'warn':''}">${inflowLabel}</b></div><div class="highway-inflow"><span>CITY TRAFFIC · ${s.activeCars} CARS</span><b class="${s.trafficFlow<60?'warn':''}">${s.trafficFlow}% (${s.signalCount} SIG)</b></div><div class="value-yield"><span>CITY VALUE (${s.cityValue.toLocaleString('en-IN')})</span><b>+₹ ${s.dailyFunds.toLocaleString('en-IN')}/DAY</b></div>${intelBadge}<div class="trust-meter"><i style="width:${state.trust}%"></i></div>`;
+  const drainBadge=s.endangeredRoads>0?`<div class="highway-inflow"><span>STANDING WATER</span><b class="warn">${s.endangeredRoads} ROAD(S) AT RISK</b></div>`:s.totalRoads>0?`<div class="highway-inflow"><span>ROAD DRAINAGE</span><b>${s.drainedRoads}/${s.totalRoads} PROTECTED</b></div>`:'';
+  const evalBadge=state.disasters>0?`<div class="highway-inflow"><span>CALAMITY EVAL (${state.lastEvaluation?.survivalRate??100}% LAST)</span><b class="${state.deaths>0?'warn':''}">✓ ${state.survived} SURVIVED · ✕ ${state.deaths} DIED</b></div>`:'';
+  $('#population-panel').innerHTML=`<div class="panel-head"><span>POPULATION</span><span>${state.population}/${s.totalCapacity} CAP</span></div><div class="population-grid"><div><small>RESIDENTS</small><b>${state.residents}</b></div><div><small>VISITORS</small><b>${state.visitors}</b></div><div><small>CAPACITY</small><b>${s.totalCapacity}</b></div><div><small>JOBS</small><b>${s.jobs}</b></div></div><div class="highway-inflow"><span>HIGHWAY INFLOW</span><b class="${state.buildings.size===0||(s.connectedCityValue<=0&&s.connectedCapacity<=0)||s.trafficFlow<45?'warn':''}">${inflowLabel}</b></div><div class="highway-inflow"><span>CITY TRAFFIC · ${s.activeCars} CARS</span><b class="${s.trafficFlow<60?'warn':''}">${s.trafficFlow}% (${s.signalCount} SIG)</b></div>${drainBadge}${evalBadge}<div class="value-yield"><span>CITY VALUE (${s.cityValue.toLocaleString('en-IN')})</span><b>+₹ ${s.dailyFunds.toLocaleString('en-IN')}/DAY</b></div>${intelBadge}<div class="trust-meter"><i style="width:${state.trust}%"></i></div>`;
+ }
+ const ai=$('#ai-message');
+ if(ai&&!activeDisaster){
+  if(s.endangeredRoads>0)ai.textContent=`⚠ ${s.endangeredRoads} road(s) hold standing rainwater! Connect ▤ Drainage within ~1.5 days before they wash out.`;
+  else if(s.unpoweredCount>0||s.dryCount>0)ai.textContent=`⚡💧 ${Math.max(s.unpoweredCount,s.dryCount)} building(s) lack road-connected Power or Water! Connect them via roads to ⚡ Power Plants & 🚰 Water Tanks.`;
  }
  renderDistricts();
  refreshCampaignGoals();
@@ -2412,8 +3654,8 @@ function updateUI(){
 function formatCampaignTime(){const seconds=Math.max(0,Math.ceil(state.campaignRemaining));return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`}
 function updateCampaignTimer(now){if(!lastCampaignFrame){lastCampaignFrame=now;return}const elapsed=Math.max(0,(now-lastCampaignFrame)/1000);lastCampaignFrame=now;if(state.campaignEnded)return;state.campaignRemaining=Math.max(0,state.campaignRemaining-elapsed);const clock=$('#campaign-clock');if(clock)clock.textContent=formatCampaignTime();if(state.campaignRemaining<=0){state.campaignEnded=true;openModal('CAMPAIGN ENDED','<p>The campaign timer expired before the city goals were complete.</p>',[{label:'START A NEW CITY',primary:true,run:()=>location.reload()}])}}
 
-function saveGame(){const data={player:state.player,city:state.city,money:state.money,residents:state.residents,visitors:state.visitors,population:state.population,trust:state.trust,day:state.day,gameMinutes:state.gameMinutes,campaignRemaining:state.campaignRemaining,waterSolved:state.waterSolved,unlocked:[...state.unlocked],leveledTiles:[...state.leveledTiles],deaths:state.deaths,departures:state.departures,disasters:state.disasters,nextDisaster:state.nextDisaster,disasterDay:state.disasterDay,buildings:[...state.buildings.values()].filter(b=>b.status!=='destroyed').map(({id,c,r,status,variant,paidCost,hasSignal,signalMode,signalCost,wear,mesh})=>({id,c,r,status,variant,paidCost:paidCost??0,hasSignal:Boolean(hasSignal),signalMode:signalMode||'auto',signalCost:signalCost||0,wear:wear||0,rotation:mesh?.rotation?.y||0}))};localStorage.setItem('aftershock-mvp-save-v1',JSON.stringify(data));toast('City saved locally')}
-function loadGame(data){const frontOnly=(list)=>list.filter(id=>{if(!id.includes(','))return true;const [cx,cz]=id.split(',').map(Number);return isFrontChunkCoords(cx,cz)});state.player=data.player||'';state.city=data.city||'';state.money=data.money??12000;state.trust=data.trust??55;state.day=data.day||1;state.gameMinutes=data.gameMinutes??480;state.campaignRemaining=data.campaignRemaining??600;state.waterSolved=data.waterSolved||false;state.unlocked=new Set(frontOnly(data.unlocked||['0,0']));state.leveledTiles=new Set(data.leveledTiles||[]);if(!state.leveledTiles.size){const legacy=frontOnly(data.leveled||data.leved||[]);legacy.forEach(id=>{if(id.includes(',')){const [cx,cz]=id.split(',').map(Number);const {cMin,cMax,rMin,rMax}=chunkTileBounds(cx,cz);for(let r=rMin;r<=rMax;r++)for(let c=cMin;c<=cMax;c++)state.leveledTiles.add(key(c,r))}});if(!state.leveledTiles.size)initStarterLeveledTiles()}data.buildings?.forEach(b=>{if(isFrontTile(b.c,b.r))state.leveledTiles.add(key(b.c,b.r))});for(const tk of state.leveledTiles){const [c,r]=tk.split(',').map(Number);clearTileRocks(c,r)}updateLockedTiles();data.buildings?.forEach(b=>{if(!isFrontTile(b.c,b.r))return;placeBuilding(b.id,b.c,b.r,true,b.variant||(b.id==='road'?'auto':'small'),b.rotation??0,b.paidCost??0);const placed=state.buildings.get(key(b.c,b.r));if(placed){placed.wear=b.wear||0;if(b.status==='damaged')setBuildingStatus(placed,'damaged','quake');if(b.hasSignal)attachSignalToRoad(placed,b.signalMode||'auto',true,b.signalCost||0)}});state.residents=data.residents??Math.round((data.population||0)*.8);state.visitors=data.visitors??Math.max(0,(data.population||0)-state.residents);state.population=state.residents+state.visitors;syncPopulationToCapacity();updateDayNightLighting(performance.now(),true);updateUI()}
+function saveGame(){const data={player:state.player,city:state.city,money:state.money,residents:state.residents,visitors:state.visitors,population:state.population,trust:state.trust,day:state.day,gameMinutes:state.gameMinutes,rainMode:state.rainMode,rainLevel:state.rainLevel,campaignRemaining:state.campaignRemaining,waterSolved:state.waterSolved,unlocked:[...state.unlocked],leveledTiles:[...state.leveledTiles],deaths:state.deaths,survived:state.survived,lastEvaluation:state.lastEvaluation,departures:state.departures,disasters:state.disasters,nextDisaster:state.nextDisaster,disasterDay:state.disasterDay,buildings:[...state.buildings.values()].filter(b=>b.status!=='destroyed').map(({id,c,r,status,variant,paidCost,hasSignal,signalMode,signalCost,wear,waterDepth,floodDays,mesh})=>({id,c,r,status,variant,paidCost:paidCost??0,hasSignal:Boolean(hasSignal),signalMode:signalMode||'auto',signalCost:signalCost||0,wear:wear||0,waterDepth:waterDepth||0,floodDays:floodDays||0,rotation:mesh?.rotation?.y||0}))};localStorage.setItem('aftershock-mvp-save-v1',JSON.stringify(data));toast('City saved locally')}
+function loadGame(data){const frontOnly=(list)=>list.filter(id=>{if(!id.includes(','))return true;const [cx,cz]=id.split(',').map(Number);return isFrontChunkCoords(cx,cz)});state.player=data.player||'';state.city=data.city||'';state.money=data.money??12000;state.trust=data.trust??55;state.day=data.day||1;state.gameMinutes=data.gameMinutes??480;state.rainMode=data.rainMode||'auto';state.rainLevel=data.rainLevel||'clear';rainSim=null;state.campaignRemaining=data.campaignRemaining??600;state.waterSolved=data.waterSolved||false;state.deaths=data.deaths||0;state.survived=data.survived||0;state.lastEvaluation=data.lastEvaluation||null;state.disasters=data.disasters||0;state.unlocked=new Set(frontOnly(data.unlocked||['0,0']));state.leveledTiles=new Set(data.leveledTiles||[]);if(!state.leveledTiles.size){const legacy=frontOnly(data.leveled||data.leved||[]);legacy.forEach(id=>{if(id.includes(',')){const [cx,cz]=id.split(',').map(Number);const {cMin,cMax,rMin,rMax}=chunkTileBounds(cx,cz);for(let r=rMin;r<=rMax;r++)for(let c=cMin;c<=cMax;c++)state.leveledTiles.add(key(c,r))}});if(!state.leveledTiles.size)initStarterLeveledTiles()}data.buildings?.forEach(b=>{if(isFrontTile(b.c,b.r))state.leveledTiles.add(key(b.c,b.r))});for(const tk of state.leveledTiles){const [c,r]=tk.split(',').map(Number);clearTileRocks(c,r)}updateLockedTiles();data.buildings?.forEach(b=>{if(!isFrontTile(b.c,b.r))return;placeBuilding(b.id,b.c,b.r,true,b.variant||(b.id==='road'?'auto':'small'),b.rotation??0,b.paidCost??0);const placed=state.buildings.get(key(b.c,b.r));if(placed){placed.wear=b.wear||0;placed.waterDepth=b.waterDepth||0;placed.floodDays=b.floodDays||0;if(b.status==='damaged')setBuildingStatus(placed,'damaged','quake');if(b.hasSignal)attachSignalToRoad(placed,b.signalMode||'auto',true,b.signalCost||0)}});state.residents=data.residents??Math.round((data.population||0)*.8);state.visitors=data.visitors??Math.max(0,(data.population||0)-state.residents);state.population=state.residents+state.visitors;syncPopulationToCapacity();updateDayNightLighting(performance.now(),true);updateUI();syncPuddleAndUtilityMeshes(performance.now())}
 
 const DAY_NIGHT_KEYS=[
  {h:0,sky:'#0d1829',hs:'#263c5e',hg:'#171f26',hi:.82,sc:'#9fbdf0',si:.62,exp:.95},
@@ -2449,7 +3691,10 @@ function updateDayNightLighting(now=performance.now(),forceHud=false){
  const clockText=formatGameTime();
  const [phase,dayWeather]=getTimePhase(hour);
  const dPreset=activeDisaster&&!activeDisaster.completed?DISASTER_SKY[activeDisaster.type]:null;
- const weather=dPreset&&(activeDisaster.skyWeight||0)>.15?dPreset.weather:dayWeather;
+ const rainMeta=typeof RAIN_META!=='undefined'?RAIN_META[state.rainLevel||'clear']:null;
+ const gatheringClouds=typeof rainSim!=='undefined'&&rainSim&&rainSim.cloudCover>.12&&state.rainLevel==='clear';
+ const rainLabel=state.rainLevel&&state.rainLevel!=='clear'&&rainMeta?`${rainMeta.label}${state.rainMode==='auto'?'':' · LOCKED'}`:gatheringClouds?`☁ CLOUDS GATHERING${state.rainMode==='auto'?'':' · LOCKED'}`:`${dayWeather}${state.rainMode==='auto'?' · AUTO':' · LOCKED'}`;
+ const weather=dPreset&&(activeDisaster.skyWeight||0)>.15?dPreset.weather:rainLabel;
  const isNight=hour<6||hour>=19;
  if(forceHud||clockText!==lastClockShown||weather!==lastWeatherOverride){
   lastClockShown=clockText;
@@ -2457,7 +3702,13 @@ function updateDayNightLighting(now=performance.now(),forceHud=false){
   const clockEl=$('#game-clock'),phaseEl=$('#time-phase'),weatherEl=$('#weather-label');
   if(clockEl){clockEl.textContent=clockText;clockEl.classList.toggle('night',isNight)}
   if(phaseEl)phaseEl.textContent=phase;
-  if(weatherEl)weatherEl.textContent=weather;
+  if(weatherEl){
+   weatherEl.textContent=weather;
+   const rLvl=dPreset&&(activeDisaster.skyWeight||0)>.15?'heavy':(state.rainLevel||'clear');
+   weatherEl.classList.toggle('rain-light',rLvl==='light');
+   weatherEl.classList.toggle('rain-medium',rLvl==='medium');
+   weatherEl.classList.toggle('rain-heavy',rLvl==='heavy');
+  }
  }
  if(!scene||!sunLight||!hemiLight||!renderer)return;
  let a=DAY_NIGHT_KEYS[0],b=DAY_NIGHT_KEYS[DAY_NIGHT_KEYS.length-1];
@@ -2472,6 +3723,16 @@ function updateDayNightLighting(now=performance.now(),forceHud=false){
  _scA.set(a.sc);_scB.set(b.sc);sunLight.color.copy(_scA).lerp(_scB,t);
  sunLight.intensity=THREE.MathUtils.lerp(a.si,b.si,t);
  renderer.toneMappingExposure=THREE.MathUtils.lerp(a.exp,b.exp,t);
+ const ambRainW=typeof rainSim!=='undefined'&&rainSim?rainSim.skyWeight:0;
+ if(ambRainW>.01){
+  _dSky.set('#425261');scene.background.lerp(_dSky,ambRainW);
+  _dHs.set('#738699');hemiLight.color.lerp(_dHs,ambRainW);
+  _dHg.set('#2a3640');hemiLight.groundColor.lerp(_dHg,ambRainW);
+  hemiLight.intensity=THREE.MathUtils.lerp(hemiLight.intensity,1.08,ambRainW);
+  _dSc.set('#a8bfd4');sunLight.color.lerp(_dSc,ambRainW);
+  sunLight.intensity=THREE.MathUtils.lerp(sunLight.intensity,.75,ambRainW);
+  renderer.toneMappingExposure=THREE.MathUtils.lerp(renderer.toneMappingExposure,.94,ambRainW);
+ }
  if(dPreset&&(activeDisaster.skyWeight||0)>0){
   const w=activeDisaster.skyWeight;
   _dSky.set(dPreset.sky);scene.background.lerp(_dSky,w);
@@ -2488,7 +3749,20 @@ function updateDayNightLighting(now=performance.now(),forceHud=false){
    sunLight.intensity+=flash*3.0;
   }
  }
- if(scene.fog)scene.fog.color.copy(scene.background);
+ if(scene.fog){
+  scene.fog.color.copy(scene.background);
+  const mist=Math.max(ambRainW,activeDisaster?.type==='rain'?(activeDisaster?.skyWeight||0):0);
+  scene.fog.near=THREE.MathUtils.lerp(28,16,mist);
+  scene.fog.far=THREE.MathUtils.lerp(60,40,mist);
+ }
+ const wetness=Math.max(typeof rainSim!=='undefined'&&rainSim?rainSim.intensity:0,activeDisaster?.type==='rain'?(activeDisaster?.skyWeight||0):0);
+ if(M.road){
+  M.road.roughness=THREE.MathUtils.lerp(.88,.24,wetness);
+  M.road.metalness=THREE.MathUtils.lerp(.04,.28,wetness);
+ }
+ if(fillLight){
+  fillLight.intensity=THREE.MathUtils.lerp(.55,.28,Math.max(ambRainW,hour>=19.5||hour<5.5?.6:0));
+ }
  if(hour>=6&&hour<=19){
   const dt=(hour-6)/13,ang=dt*Math.PI;
   sunLight.position.set(-Math.cos(ang)*22,6+Math.sin(ang)*17,10-Math.sin(ang)*2);
@@ -2501,10 +3775,11 @@ function updateDayNightLighting(now=performance.now(),forceHud=false){
   lastPowerSampleAt=now;
   cachedCityPower=typeof getStats==='function'?getStats().power>0:true;
  }
- streetLampMat.emissiveIntensity=Math.max(nightFactor,(activeDisaster?.skyWeight||0)*.7)*2.4;
- headlightMat.emissiveIntensity=.15+Math.max(nightFactor,(activeDisaster?.skyWeight||0)*.85)*2.2;
- taillightMat.emissiveIntensity=.2+Math.max(nightFactor,(activeDisaster?.skyWeight||0)*.75)*1.6;
- M.glass.emissiveIntensity=cachedCityPower?Math.max(nightFactor,(activeDisaster?.skyWeight||0)*.45)*.95:0;
+ const weatherGlow=Math.max(activeDisaster?.skyWeight||0,ambRainW*.85);
+ streetLampMat.emissiveIntensity=Math.max(nightFactor,weatherGlow*.7)*2.4;
+ headlightMat.emissiveIntensity=.15+Math.max(nightFactor,weatherGlow*.85)*2.2;
+ taillightMat.emissiveIntensity=.2+Math.max(nightFactor,weatherGlow*.75)*1.6;
+ M.glass.emissiveIntensity=cachedCityPower?Math.max(nightFactor,weatherGlow*.45)*.95:0;
 }
 
 function formatGameTime(){const minuteOfDay=((Math.floor(state.gameMinutes)%1440)+1440)%1440;return `${String(Math.floor(minuteOfDay/60)).padStart(2,'0')}:${String(minuteOfDay%60).padStart(2,'0')}`}
@@ -2521,15 +3796,17 @@ function tickGameClock(now){
   updateUI();
  }
  state.gameMinutes=nextMinutes%1440;
+ const dtDays=(elapsed*GAME_MINUTES_PER_SECOND)/1440;
+ if(typeof updateAmbientRain==='function')updateAmbientRain(elapsed,dtDays,now);
  updateDayNightLighting(now);
 }
 
-function animate(){requestAnimationFrame(animate);const now=performance.now();updateActiveDisaster(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now);if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
+function animate(){requestAnimationFrame(animate);const now=performance.now();updateActiveDisaster(now);updateOceanWaves(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now);if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
 
 function introScene(){const setup=initScene($('#intro-canvas'));const sc=setup.scene,cam=setup.camera,ren=setup.renderer;const group=new THREE.Group();sc.add(group);const floor=new THREE.Mesh(new THREE.PlaneGeometry(12,12),mat('#173d46'));floor.rotation.x=-Math.PI/2;floor.position.y=-.1;group.add(floor);for(let z=-4;z<=4;z++)for(let x=-4;x<=4;x++){const h=.3+Math.random()*1.6;const b=addBox(group,x*.9,h/2,z*.9,.58,h,.58,mat(['#4e8e83','#d2b77e','#719fa3','#b17c68'][Math.floor(Math.random()*4)]));if(Math.random()>.5){const w=new THREE.Mesh(new THREE.BoxGeometry(.25,.2,.04),M.glass);w.position.set(x*.9,h*.55,z*.9+.3);group.add(w)}}const animateIntro=()=>{requestAnimationFrame(animateIntro);group.rotation.y=Math.sin(performance.now()*.00018)*.09;cam.position.x=13+Math.sin(performance.now()*.00013)*1.4;cam.lookAt(0,0,0);ren.render(sc,cam)};animateIntro()}
 
 function unlockCampaignAudio(){ensureAudioEngine();updateMuteUI()}
-function showGame(starter=true){unlockCampaignAudio();loadCatalogModels();if(starter){state.campaignRemaining=600;state.campaignEnded=false;state.residents=0;state.visitors=0;state.population=0;state.peakPopulation=0;initStarterLeveledTiles()}initScene();lastCampaignFrame=performance.now();lastCycleFrame=lastCampaignFrame;lastCampaignDisplay=-1;if(starter)addStarterCity();addPopulationUI();$('#hud-city').textContent=state.city.toUpperCase();$('#hud-commander').textContent=`COMMANDER ${state.player.toUpperCase()}`;renderTools();updateModeUI();updateDayNightLighting(lastCampaignFrame,true);updateUI();}
+function showGame(starter=true){unlockCampaignAudio();loadCatalogModels();if(starter){state.campaignRemaining=600;state.campaignEnded=false;state.residents=0;state.visitors=0;state.population=0;state.peakPopulation=0;state.deaths=0;state.survived=0;state.lastEvaluation=null;state.disasters=0;state.rainMode='auto';state.rainLevel='clear';rainPhaseTimer=0;rainSeqIdx=0;initStarterLeveledTiles()}initScene();lastCampaignFrame=performance.now();lastCycleFrame=lastCampaignFrame;lastCampaignDisplay=-1;if(starter)addStarterCity();addPopulationUI();$('#hud-city').textContent=state.city.toUpperCase();$('#hud-commander').textContent=`COMMANDER ${state.player.toUpperCase()}`;renderTools();updateModeUI();updateDayNightLighting(lastCampaignFrame,true);updateUI();}
 
 window.addEventListener('pointerdown',()=>ensureAudioEngine(),{once:true});
 updateMuteUI();
@@ -2553,5 +3830,24 @@ $('#action-move')?.addEventListener('click',()=>{playSfx('click');setEditAction(
 $('#action-remove')?.addEventListener('click',()=>{playSfx('click');setEditAction('remove')});
 $$('.disaster-btn').forEach(button=>button.onclick=()=>{playSfx('modal');const type=button.dataset.disaster;openModal('DISASTER SIMULATION // CONFIRM',`<p>Trigger a controlled <b>${type.toUpperCase()}</b> stress test.</p><p>Current resilience: <b>${getStats().resilience}/100</b></p>`,[{label:'CANCEL'},{label:'TRIGGER EVENT',primary:true,run:()=>{disaster(type);return true}}])});
 $('#ai-report')?.addEventListener('click',()=>{playSfx('modal');const s=getStats();openModal('RESILIENCE AI // CITY DIAGNOSTICS',`<div class="disaster-result"><small>CURRENT RESILIENCE INDEX</small><br><strong>${s.resilience}/100</strong><p>Power ${s.power}% · Water ${s.water}% · Green cover ${s.green}%</p></div><p>${s.resilience<50?'Add housing, health, power, water, drainage, and evacuation infrastructure to improve resilience.':'The city has a stable foundation. Expand carefully and test its disaster readiness.'}</p>`,[{label:'BACK TO CITY',primary:true}])});
-$('#ai-more')?.addEventListener('click',()=>$('#ai-report')?.click());
+$('#ai-more')?.addEventListener('click',()=>{if(trafficCrashes.length>0)showCrashModal(trafficCrashes[0]);else $('#ai-report')?.click()});
+$('#weather-label')?.addEventListener('click',cycleRainMode);
+
+/* DEV ONLY: quick fund testing bar (remove before release) */
+document.querySelectorAll('[data-dev-fund]').forEach(btn=>btn.addEventListener('click',()=>{
+ const amt=Number(btn.dataset.devFund)||0;
+ if(amt<=0)return;
+ state.money+=amt;
+ updateUI();refreshCampaignGoals();playSfx('coin');
+ toast(`[DEV] +₹${amt.toLocaleString('en-IN')} added`);
+}));
+$('#dev-fund-add')?.addEventListener('click',()=>{
+ const inp=$('#dev-fund-custom');
+ const amt=Math.max(0,Math.round(Number(inp?.value||0)));
+ if(!amt){playSfx('error');toast('Enter a valid dev fund amount');return}
+ state.money+=amt;
+ updateUI();refreshCampaignGoals();playSfx('coin');
+ toast(`[DEV] +₹${amt.toLocaleString('en-IN')} added`);
+});
+$('#dev-fund-hide')?.addEventListener('click',()=>$('#dev-funds-bar')?.classList.add('hidden'));
 
