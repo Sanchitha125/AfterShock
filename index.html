@@ -7,22 +7,39 @@
   <title>AFTERSHOCK — Build Smart. Survive the Unthinkable.</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 </head>
 <body>
   <div id="app">
     <section id="intro" class="screen intro-screen">
-      <div class="intro-grid"></div><div class="intro-glow"></div>
-      <div class="intro-copy">
-        <div class="eyebrow"><span class="pulse-dot"></span> A CITY RESILIENCE SIMULATOR</div>
-        <div class="wordmark">AFTER<span>SHOCK</span><sup>®</sup></div>
-        <h1>Build smart.<br><em>Survive the unthinkable.</em></h1>
-        <p>Every road is a decision. Every pipe is a lifeline.<br>When the world changes, will your city stand?</p>
-        <button id="enter-game" class="primary-btn">ENTER THE SIMULATION <span>↗</span></button>
-        <div class="intro-foot"><span>GAME FOR GOOD 2026</span><span>PS01 · REBUILD INDIA</span><span>POWERED BY YOUR INTEL PC</span></div>
+      <canvas id="intro-canvas"></canvas>
+      <div class="intro-city-fog"></div>
+      <div id="intro-cloud-cover" class="intro-cloud-cover"></div>
+      <div class="intro-scanlines"></div>
+      <div class="intro-vignette"></div>
+      <div class="intro-rain"></div>
+      <div class="lightning lightning-a"></div>
+      <div class="lightning lightning-b"></div>
+      <div class="hazard hazard-a"><span>△</span></div>
+      <div class="hazard hazard-b"><span>△</span></div>
+      <div class="hazard hazard-c"><span>△</span></div>
+      <div class="hazard hazard-d"><span>△</span></div>
+      <div class="hazard hazard-e"><span>△</span></div>
+      <div class="hazard hazard-f"><span>△</span></div>
+      <div class="shock-ring shock-ring-a"></div>
+      <div class="shock-ring shock-ring-b"></div>
+
+      <main class="intro-hero">
+        <div class="intro-logo"><span class="intro-mark"><span class="intro-metal">AFTERSH</span><span class="intro-shock-o">O</span><span class="intro-metal">CK</span></span><svg class="intro-pulse" viewBox="0 0 600 60" aria-hidden="true"><defs><linearGradient id="pulse-gradient" x1="0" x2="1"><stop offset="0" stop-color="#50e4df"/><stop offset=".54" stop-color="#50e4df"/><stop offset=".68" stop-color="#ffd46e"/><stop offset="1" stop-color="#ff9544"/></linearGradient></defs><path d="M0 31h205l18-1 20-7 12 14 17-28 17 42 21-48 18 42 14-14 16-2h242"/></svg><i>®</i></div>
+        <h1>A CITY RESILIENCE SIMULATOR</h1>
+        <button id="enter-game" class="cinematic-start" disabled>GET STARTED</button>
+      </main>
+
+      <div class="intro-loading" aria-live="polite">
+          <div class="loading-label"><b id="loading-status">INITIALIZING CITY...</b><span id="loading-percent">0%</span></div>
+        <div class="loading-track"><i id="loading-bar"></i></div>
+        <small id="loading-detail">PREPARING SIMULATION...</small>
       </div>
-      <div class="intro-art"><canvas id="intro-canvas"></canvas><div class="art-tag tag-a">01 / PLAN</div><div class="art-tag tag-b">02 / PREPARE</div><div class="art-tag tag-c">03 / ENDURE</div></div>
-      <div class="intro-vertical">CLIMATE RESILIENCE IS BUILT, NOT WISHED FOR</div>
     </section>
 
     <section id="login" class="screen login-screen hidden">
