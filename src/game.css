@@ -91,3 +91,19 @@
 .eval-grid small{display:block;font:7.5px 'DM Mono';color:#839aab;margin-bottom:4px}
 .eval-grid b{font:800 15px 'DM Mono';color:#e5f2f7}
 .eval-grid b.bad{color:#ff7e88}
+
+/* Ensure game-screen layout and custom HUD panels stay crisp alongside app.css */
+.game-screen:not(.hidden){display:flex!important;flex-direction:column!important;height:100vh;overflow:hidden}
+.game-screen .topbar{height:62px;flex:none}
+.game-screen .game-layout{flex:1 1 auto;min-height:0}
+.game-screen .bottom-hud{height:28px;flex:none}
+.world-wrap{display:flex!important;flex-direction:column!important;min-width:0;min-height:0}
+.world-toolbar{height:auto!important;min-height:38px;padding:4px 10px!important;flex:none;flex-wrap:wrap}
+.world-footer{height:32px!important;flex:none}
+.world{flex:1 1 auto;min-height:0;position:relative}
+.selection-hint{bottom:12px!important;left:50%!important;transform:translateX(-50%)!important}
+.world-coords{top:12px!important;bottom:auto!important;left:14px!important;right:auto!important}
+.left-panel .tool-list{grid-template-columns:1fr!important;gap:8px!important}
+.left-panel .tool-card{display:flex!important;flex-direction:column!important;align-items:stretch!important;min-height:0!important;padding:10px 10px 9px!important;gap:6px!important}
+.left-panel .tool-top{display:flex!important;align-items:center!important;gap:9px!important;padding-right:18px}
+@media(max-width:760px){.game-screen{height:auto;min-height:100vh;overflow:auto}.world-wrap{min-height:460px}}
