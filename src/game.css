@@ -107,3 +107,24 @@
 .left-panel .tool-card{display:flex!important;flex-direction:column!important;align-items:stretch!important;min-height:0!important;padding:10px 10px 9px!important;gap:6px!important}
 .left-panel .tool-top{display:flex!important;align-items:center!important;gap:9px!important;padding-right:18px}
 @media(max-width:760px){.game-screen{height:auto;min-height:100vh;overflow:auto}.world-wrap{min-height:460px}}
+
+/* Restored core modal, disaster report, and HUD status styles */
+.modal-backdrop{position:fixed;inset:0;background:#020b12c9;z-index:1100;display:grid;place-items:center;padding:20px;backdrop-filter:blur(3px)}
+.modal{width:min(580px,96vw);max-height:92vh;overflow-y:auto;background:#0c2030;border:1px solid #31536a;box-shadow:0 30px 100px #000b;padding:24px;color:#e6f2f7}
+.modal-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #244055;padding-bottom:13px;margin-bottom:17px}
+.modal-head h3{margin:0;font-size:16px;letter-spacing:-.4px;color:#eff7fa}
+.modal-close{background:none;border:0;color:#8da4b4;font-size:22px;line-height:1;cursor:pointer;padding:2px 6px}
+.modal-close:hover{color:#fff}
+.modal p{color:#9db2c0;font-size:11px;line-height:1.7;margin:6px 0}
+.modal .good{color:#c7f36b}.modal .bad{color:#ff7e88}.modal .warn{color:#ffd15c}
+.modal-actions{display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.modal-actions button{border:1px solid #38586a;background:#142f40;color:#dceef5;padding:10px 14px;font:9px 'DM Mono';letter-spacing:.6px;cursor:pointer}
+.modal-actions button:hover{border-color:#5de1d2;color:#fff}
+.modal-actions .confirm{background:#c7f36b;border-color:#c7f36b;color:#10202a;font-weight:900}
+.modal-actions .confirm:hover{filter:brightness(1.08);color:#10202a}
+.disaster-result{border:1px solid #633e3e;background:#2b2025;padding:14px;margin:12px 0}
+.disaster-result strong{font-size:28px;color:#ffb17b;display:inline-block;margin:4px 0}
+.disaster-result small{font:8px 'DM Mono';color:#c3938e;letter-spacing:1px}
+.insight-list{padding-left:18px;color:#bfd0d8;font-size:11px;line-height:2}
+.status-pill.online{color:#c7f36b!important;border-color:#52733b!important;background:#1b2c1c!important}
+.event-banner{z-index:25!important}
