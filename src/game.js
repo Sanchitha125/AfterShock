@@ -5,7 +5,9 @@ import './style.css';
 import './app.css';
 import './intro.css';
 import './game.css';
+import './intel-chip.css';
 import { openDrainagePipeMiniGame } from './pipeMinigame.js';
+import { launchIntelChipPuzzle } from './intelChipPuzzle.js';
 
 const $=(s)=>document.querySelector(s), $$=(s)=>[...document.querySelectorAll(s)];
 const GRID=12,TILE=1.12,HALF=(GRID-1)/2;
@@ -30,7 +32,7 @@ const districtDefs={
  oldtown:{name:'Bazaar Purana',cost:5800,risk:{rain:35,quake:75,tsunami:20},tiles:[[0,8,5,9]],color:'#8da77e'}
 };
 const LEVEL_TILE_COST=40,LEVEL_CHUNK_COST=1200;
-const state={player:'',city:'',money:12000,residents:0,visitors:0,population:0,trust:55,day:1,gameMinutes:480,campaignRemaining:600,campaignWarningShown:false,campaignEnded:false,rainMode:'auto',rainLevel:'clear',buildings:new Map(),unlocked:new Set(['central','0,0']),leveledTiles:new Set(),mode:'edit',editAction:'add',movingBuilding:null,selected:null,homeVariant:'small',roadVariant:'auto',buildingRotation:0,tab:'city',waterSolved:false,disasterDay:30,nextDisaster:'rain',peakPopulation:0,deaths:0,survived:0,lastEvaluation:null,departures:0,damaged:0,score:0,disasters:0};
+const state={player:'',city:'',money:12000,residents:0,visitors:0,population:0,trust:55,day:1,gameMinutes:480,campaignRemaining:600,campaignWarningShown:false,campaignEnded:false,rainMode:'auto',rainLevel:'clear',buildings:new Map(),unlocked:new Set(['central','0,0']),leveledTiles:new Set(),mode:'edit',editAction:'add',movingBuilding:null,selected:null,homeVariant:'small',roadVariant:'auto',buildingRotation:0,tab:'city',waterSolved:false,disasterDay:30,nextDisaster:'rain',peakPopulation:0,deaths:0,survived:0,lastEvaluation:null,departures:0,damaged:0,score:0,disasters:0,simulationPaused:false,intelHubAcquired:false,intelHubBuffs:{openvinoCooldownMultiplier:1,forecastAccuracyBonus:0,freeEmergencyDrones:0}};
 const tools={
  city:[
   ['home','🏠','Homes',650,'Residential capacity (40–260). Consumes power & water along roads.'],
@@ -39,7 +41,7 @@ const tools={
   ['school','🏫','Public School',1200,'Provides +80 jobs & trust. Needs road-linked power & water.'],
   ['park','🌳','Maidan / Park',450,'Adds +18% green cover & monsoon rain soak. +55 City Value.'],
   ['market','🏬','Bazaar / Market',900,'Trade & mandi hub (+180 jobs, +220 Value). Needs road power & water.'],
-  ['intel','🏢','Intel Office',10000,'Disaster-immune (+450 Value, +₹2k/3d). Needs road power & water.'],
+  ['intel','◈','Intel AI Hub',250,'₹250 Cr landmark · one per city. Solve the Silicon Architect router to deploy.'],
   ['fire','🚒','Fire station',1450,'Emergency crew (+90 City Value). Needs road power & water.']
  ],
  infra:[
@@ -99,7 +101,7 @@ const ROAD_KIT_PATH='/models/catalog/town-streets/town-streets/town-road-kit.glb
 const STRUCTURE_MODELS={hospital:'/models/catalog/low-poly-hospital.glb',school:'/models/catalog/school/school/red-brick-school.glb',market:'/models/market.glb',intel:'/models/Intel_Office.glb',fire:'/models/catalog/brick-fire-station.glb',park:'/models/catalog/town-streets/town-streets/outdoor-fitness-park.glb',wetland:'/models/catalog/town-streets/town-streets/park-footbridge.glb',shelter:'/models/catalog/town-streets/town-streets/civic-town-hall.glb',quake:'/models/catalog/town-streets/town-streets/low-poly-courthouse.glb',power:'/models/catalog/town-streets/town-streets/gas-station-pump-island.glb',pump:'/models/catalog/town-streets/town-streets/ev-charging-station.glb',seawall:'/models/catalog/town-streets/town-streets/town-sidewalk-kit.glb',bus:'/models/catalog/low-poly-city-bus.glb',roundabout:'/models/catalog/town-roundabout-island.glb'};
 const EXTRA_CATALOG_ASSETS=[
  {id:'city-market',name:'Market Building',category:'shops-and-restaurants',path:'/models/market.glb',customCost:900,desc:'3D Market · Trade hub adding +180 jobs & +220 City Value.'},
- {id:'intel-office',name:'Intel Office',category:'root',path:'/models/Intel_Office.glb',customCost:10000,desc:'Immune to all disasters · +450 City Value & +₹2,000 every 3 days.'}
+ {id:'intel-office',name:'Intel AI Hub',category:'root',path:'/models/Intel_Office.glb',customCost:250,desc:'Special landmark · complete the Silicon Architect router to deploy.'}
 ];
 const HOUSE_MODELS={small:'/models/catalog/suburban-family-house.glb',big:'/models/catalog/houses/houses/modern-grey-townhome.glb',villa:'/models/catalog/modern-flat-roof-villa.glb',apartments:'/models/catalog/brick-apartment-building.glb'};
 const SOURCE_MODEL_NAMES=new Set(['brick-apartment-building.glb','brick-fire-station.glb','civic-town-hall.glb','low-poly-city-bus.glb','low-poly-hospital.glb','modern-flat-roof-villa.glb','suburban-family-house.glb','town-roundabout-island.glb','modern-grey-townhome.glb','ranch-bungalow.glb','red-brick-school.glb','hotel-room-set.glb','supermarket-checkout-set.glb','gas-station-pump-island.glb','low-poly-courthouse.glb','modern-public-library.glb','outdoor-fitness-park.glb','town-atm-booth.glb','town-bus-stop.glb','town-road-kit.glb','town-welcome-sign.glb']);
@@ -396,6 +398,19 @@ function resolveAutoRoad(c,r){
 function makeBuilding(type,x,z,variant='small',onPartReady){const g=new THREE.Group();g.position.set(x,0,z);const w=.82,d=.78;
  if(type==='signal'){g.add(makeTrafficSignalMesh());return g}
  if(type==='roundabout'){addBox(g,0,0,0,TILE,.028,TILE,M.road,false);addCatalogModel(g,STRUCTURE_MODELS.roundabout);return g}
+ if(type==='intel'){
+  const plinth=mat('#1d4258',.36,.55),glass=new THREE.MeshStandardMaterial({color:'#5abbd0',roughness:.18,metalness:.48,emissive:'#087d9d',emissiveIntensity:.75,transparent:true,opacity:.88}),trim=new THREE.MeshStandardMaterial({color:'#a9f6ff',roughness:.24,metalness:.5,emissive:'#37d8f4',emissiveIntensity:1.05}),roof=mat('#b9dbe1',.3,.5);
+  addBox(g,0,.06,0,.98,.12,.92,plinth);addBox(g,0,.14,0,.76,.08,.72,trim);
+  addBox(g,0,.82,0,.54,1.22,.5,glass);addBox(g,0,.82,.258,.58,1.28,.025,trim);addBox(g,0,.82,-.258,.58,1.28,.025,trim);
+  for(const xSide of [-.29,.29])addBox(g,xSide,.82,0,.025,1.2,.52,trim);
+  for(let floor=0;floor<5;floor++)addBox(g,0,.34+floor*.23,.274,.47,.035,.018,roof,false);
+  addBox(g,0,1.48,0,.72,.09,.68,roof);addBox(g,0,1.56,0,.34,.08,.32,plinth);
+  const mast=new THREE.Mesh(new THREE.CylinderGeometry(.018,.026,.38,8),trim);mast.position.set(0,1.79,0);g.add(mast);
+  const radar=new THREE.Mesh(new THREE.TorusGeometry(.13,.012,6,24),trim);radar.rotation.x=Math.PI/2;radar.position.set(0,1.9,0);g.add(radar);
+  const beacon=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),new THREE.MeshStandardMaterial({color:'#c8ffff',emissive:'#54eaff',emissiveIntensity:2}));beacon.position.set(0,1.98,0);g.add(beacon);
+  addBox(g,0,.14,.39,.2,.08,.025,trim,false);
+  return g;
+ }
  if(type.startsWith('model:')){
   const item=modelCache.catalog?.find(entry=>entry.toolId===type);
   if(item?.roadPart){addRoadPart(g,item.roadPart,onPartReady);return g}
@@ -1707,7 +1722,7 @@ function updateModeUI(){
  }
  if(state.selected){
   const label=selectedLabel(state.selected).toUpperCase(),cost=selectedCost(state.selected);
-  $('#selected-label').textContent=`TOOL: ${label} · ₹${cost.toLocaleString('en-IN')}`;
+  $('#selected-label').textContent=`TOOL: ${label} · ${state.selected==='intel'?'₹250 Cr':`₹${cost.toLocaleString('en-IN')}`}`;
   $('#selection-hint').textContent=`${label} · CLICK LEVELED TILE${state.selected==='road'&&state.roadVariant==='auto'?'':' · R: ROTATE'} · ESC: CANCEL`;
  }else{
   $('#selected-label').textContent='EDIT: SELECT TOOL OR BUILDING';
@@ -1780,7 +1795,10 @@ function moveBuildingTo(b,c,r){
  return true;
 }
 function placeBuilding(id,c,r,free=false,variant=null,rotation=null,paidCostOverride=null){
+ if(id==='model:intel-office'&&free)id='intel';
  const k=key(c,r),tool=allTools[id]||(id.startsWith('model:')?{cost:300}:null),chunkId=chunkOf(c,r);if(!tool)return false;
+ if(id==='model:intel-office'&&!free){playSfx('error');toast('Intel AI Hub construction requires the Silicon Architect router.');return false}
+ if(id==='intel'&&state.intelHubAcquired&&!free){playSfx('error');toast('Intel AI Hub is limited to one per city.');return false}
  if(!isFrontTile(c,r)){if(!free)playSfx('error');toast('Land behind the highway cannot be built on. Build in front only.');return false}
  const resolvedVariant=variant||(id==='road'?'auto':'small');
  const cost=buildingBaseCost(id,resolvedVariant);
@@ -1811,12 +1829,17 @@ function placeBuilding(id,c,r,free=false,variant=null,rotation=null,paidCostOver
  const paidCost=paidCostOverride!==null?paidCostOverride:(free?0:cost);
  const entry={id,c,r,chunkId,dist:districtAt(c,r),variant:resolvedVariant,renderVariant,resolvedPart,paidCost,mesh,status:'operational',wear:0,waterDepth:0,floodDays:0,hasPower:false,hasWater:false,isDrained:false,hasSignal:false,signalMode:'auto',signalCost:0};
  state.buildings.set(k,entry);
+ if(id==='intel'){
+  state.intelHubAcquired=true;
+  state.intelHubBuffs={openvinoCooldownMultiplier:.5,forecastAccuracyBonus:.25,freeEmergencyDrones:1};
+ }
  if(isRoadBuilding(entry))refreshAdjacentRoads(c,r);
  if(!free)playSfx('place',id==='intel'||id==='model:intel-office'?'intel':id==='market'||id==='model:city-market'?'market':'');
  updateUI();refreshCampaignGoals();checkWinLoss();return true
 }
 function removeBuilding(k,refund=false){
  const b=state.buildings.get(k);if(!b)return null;
+ if(b.id==='intel'){toast('The Intel AI Hub is a permanent mission landmark.');return null}
  if(state.movingBuilding===b)state.movingBuilding=null;
  const wasRoad=isRoadBuilding(b);
  const {c,r}=b;
@@ -1910,6 +1933,37 @@ function updatePlacementGhost(t){
 function addStarterCity(){
  // Start with empty city land near the highway so growth and visitors scale organically as the player builds.
 }
+function resumeSimulationAfterIntelPuzzle(){
+ state.simulationPaused=false;
+ lastCycleFrame=performance.now();
+ lastCampaignFrame=lastCycleFrame;
+ lastTrafficFrame=lastCycleFrame;
+ lastPeopleFrame=lastCycleFrame;
+}
+function startIntelHubPuzzle(c,r){
+ state.simulationPaused=true;
+ clearPlacementGhost();
+ launchIntelChipPuzzle({
+  locationLabel:`(${c+1}, ${r+1})`,
+  onCancel:()=>{resumeSimulationAfterIntelPuzzle();updatePlacementGhost(hoverTile)},
+  onFailure:()=>{resumeSimulationAfterIntelPuzzle();toast('Router challenge failed · select Intel AI Hub and click a tile to retry.',3800)},
+  onSuccess:()=>{
+   resumeSimulationAfterIntelPuzzle();
+   if(placeBuilding('intel',c,r,false,'small',0,250)){
+    state.selected=null;
+    $$('.tool-card').forEach(card=>card.classList.remove('selected'));
+    updateModeUI();
+    renderTools();
+    toast(`Congratulation! Welcome to Intel Office · placed at (${c+1}, ${r+1})`,4400);
+    return true;
+   }else{
+    updatePlacementGhost(hoverTile);
+    toast('Office could not be placed on that tile. Choose PLACE INTEL OFFICE to retry.',3800);
+    return false;
+   }
+  }
+ });
+}
 function worldClick(e){
  const clickedCrash=crashAtPointer(e);
  if(clickedCrash){showCrashModal(clickedCrash);return}
@@ -1938,6 +1992,7 @@ function worldClick(e){
  if(state.editAction==='remove'){
   const b=state.buildings.get(key(t.c,t.r));
   if(!b){toast('Click a placed structure to remove it and refund its cost.');return}
+  if(b.id==='intel'){toast('The Intel AI Hub is a permanent mission landmark.');return}
   const name=buildingDisplayName(b.id,b.variant);
   const res=removeBuilding(key(t.c,t.r),true);
   clearPlacementGhost();
@@ -1966,6 +2021,15 @@ function worldClick(e){
   if(!isTileLeveled(t.c,t.r)){showChunkModal(t.chunkId);return}
   return;
  }
+ if(state.selected==='intel'||state.selected==='model:intel-office'){
+  state.selected='intel';
+  if(state.intelHubAcquired){toast('Intel AI Hub is limited to one per city.');return}
+  if(state.buildings.has(key(t.c,t.r))){toast('This tile is occupied.');return}
+  if(!isTileLeveled(t.c,t.r)){toast('Terrain is uneven here — level it before building.');return}
+  if(state.money<selectedCost('intel')){toast('Need ₹250 Cr to build the Intel AI Hub.');return}
+  startIntelHubPuzzle(t.c,t.r);
+  return;
+ }
  const cost=selectedCost(state.selected),label=selectedLabel(state.selected),variant=state.selected==='home'?state.homeVariant:state.selected==='road'?state.roadVariant:'small';
  if(placeBuilding(state.selected,t.c,t.r,false,variant)){updatePlacementGhost(t);toast(`${label} placed · −₹${cost.toLocaleString('en-IN')}`)}
 }
@@ -1973,6 +2037,7 @@ function worldClick(e){
 function getConnectedRoads(){
  const connected=new Set(),queue=[];
  for(const b of state.buildings.values()){
+  if(!isRoadBuilding(b))continue;
   if(!isRoadBuilding(b))continue;
   if(b.r===CHUNK_SIZE-1){const k=key(b.c,b.r);connected.add(k);queue.push([b.c,b.r])}
  }
@@ -3428,7 +3493,7 @@ function showDisasterReport(d,summary){
   <div class="damage-list">Safe Shelters and Intel Offices are 100% immune to calamities. Place Safe Shelters near homes so everyone evacuates before impact.</div>
  `, [{label:'VIEW DAMAGE'},{label:'BEGIN RECOVERY',primary:true,run:()=>{checkWinLoss();return true}}]);
 }
-function showForecast(){const order={rain:{name:'EXTREME MONSOON',icon:'🌧️',text:'Low-lying Riverside land is exposed.'},quake:{name:'EARTHQUAKE WARNING',icon:'〰️',text:'Old Town and dense blocks require seismic protection.'},tsunami:{name:'COASTAL SURGE',icon:'🌊',text:'Coastal homes need walls and shelters.'}};const d=order[state.nextDisaster];openModal(`${d.icon} ${d.name} // 30-DAY FORECAST`,`<p>${d.text}</p><p>District risk is already visible on the map. Build protection before Day ${state.disasterDay}.</p><div class="forecast-progress"><i style="width:${getStats().resilience}%"></i></div><p>Estimated preparation: <b>${getStats().resilience}%</b></p>`,[{label:'PREPARE',primary:true,run:()=>true},{label:'TRIGGER TEST',run:()=>{disaster(state.nextDisaster);return true}}])}
+function showForecast(){const order={rain:{name:'EXTREME MONSOON',icon:'🌧️',text:'Low-lying Riverside land is exposed.'},quake:{name:'EARTHQUAKE WARNING',icon:'〰️',text:'Old Town and dense blocks require seismic protection.'},tsunami:{name:'COASTAL SURGE',icon:'🌊',text:'Coastal homes need walls and shelters.'}};const d=order[state.nextDisaster],base=getStats().resilience,accuracy=state.intelHubBuffs.forecastAccuracyBonus||0,estimate=Math.min(100,Math.round(base*(1+accuracy)));openModal(`${d.icon} ${d.name} // 30-DAY FORECAST`,`<p>${d.text}</p><p>District risk is already visible on the map. Build protection before Day ${state.disasterDay}.</p>${accuracy?'<p class="good">Intel AI Hub forecast accuracy: +25%</p>':''}<div class="forecast-progress"><i style="width:${estimate}%"></i></div><p>Estimated preparation: <b>${estimate}%</b></p>`,[{label:'PREPARE',primary:true,run:()=>true},{label:'TRIGGER TEST',run:()=>{disaster(state.nextDisaster);return true}}])}
 function showChunkModal(chunkId){
  const [cx,cz]=chunkId.split(',').map(Number),price=chunkPrice(cx,cz),ring=Math.max(Math.abs(cx),Math.abs(cz));
  if(!isFrontChunkCoords(cx,cz)){
@@ -3579,10 +3644,12 @@ function renderTools(){
   const b=document.createElement('button');
   b.className=`tool-card${state.selected===t[0]?' selected':''}`;
   b.dataset.tool=t[0];
-  const costLabel=t[0]==='home'?'Choose model':t[0]==='road'?'5 road parts':`₹ ${t[3].toLocaleString('en-IN')}`;
-  b.innerHTML=`<div class="tool-top"><span class="tool-icon">${t[1]}</span><div class="tool-meta"><b>${t[2]}</b><small class="tool-cost">${costLabel}</small></div></div><p class="tool-desc">${t[4]}</p>`;
+  const costLabel=t[0]==='home'?'Choose model':t[0]==='road'?'5 road parts':t[0]==='intel'?'₹250 Cr':`₹ ${t[3].toLocaleString('en-IN')}`;
+  const toolDesc=t[0]==='intel'&&state.intelHubAcquired?'MISSION LANDMARK DEPLOYED · BUFFS ACTIVE':t[4];
+  b.innerHTML=`<div class="tool-top"><span class="tool-icon">${t[1]}</span><div class="tool-meta"><b>${t[2]}</b><small class="tool-cost">${state.intelHubAcquired&&t[0]==='intel'?'BUILT':costLabel}</small></div></div><p class="tool-desc">${toolDesc}</p>`;
   b.onclick=()=>{
    playSfx('click');
+   if(t[0]==='intel'&&state.intelHubAcquired){toast('Intel AI Hub is already deployed in this city.');return}
    if(t[0]==='home'){showHousePicker();return}
    if(t[0]==='road'){showRoadPicker();return}
    state.selected=t[0];state.buildingRotation=0;setEditAction('add');
@@ -3803,7 +3870,7 @@ function tickGameClock(now){
  updateDayNightLighting(now);
 }
 
-function animate(){requestAnimationFrame(animate);const now=performance.now();updateActiveDisaster(now);updateOceanWaves(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now);if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
+function animate(){requestAnimationFrame(animate);const now=performance.now();updateOceanWaves(now);if(!state.simulationPaused){updateActiveDisaster(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now)}if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
 
 function setIntroProgress(value,status){const percent=Math.round(value);$('#loading-percent').textContent=`${percent}%`;$('#loading-status').textContent=status;$('#loading-bar').style.width=`${percent}%`}
 
