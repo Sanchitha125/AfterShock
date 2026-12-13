@@ -63,10 +63,10 @@
         <div class="brand-small">AFTER<span>SHOCK</span><small>COMMAND CENTER</small></div>
         <div class="city-title"><span class="live-dot"></span><div><b id="hud-city">SOLARA BAY</b><small id="hud-commander">COMMANDER</small></div></div>
         <div class="top-stats"><div><small>TREASURY</small><b id="money">₹ 12,000</b></div><div><small>CITY VALUE</small><b id="city-value">0</b></div><div><small>POPULATION</small><b id="population">0</b></div><div><small>DAY</small><b id="day">01</b></div><div class="game-clock-box"><small id="time-phase">MORNING</small><b id="game-clock">08:00</b></div><div class="campaign-clock"><small>CAMPAIGN LEFT</small><b id="campaign-clock">10:00</b></div></div>
-        <button id="mute-btn" class="icon-btn" title="Toggle sound effects">🔊</button><button id="save-btn" class="icon-btn" title="Save city">▣</button><button id="menu-btn" class="icon-btn" title="Main menu">☰</button>
+        <button id="guide-btn" class="icon-btn" title="Replay mascot tutorial">🎓</button><button id="mute-btn" class="icon-btn" title="Toggle sound effects">🔊</button><button id="save-btn" class="icon-btn" title="Save city">▣</button><button id="menu-btn" class="icon-btn" title="Main menu">☰</button>
       </header>
       <!-- DEV ONLY: quick fund testing bar (remove before release) -->
-      <div id="dev-funds-bar" class="dev-funds-bar hidden" role="region" aria-label="Developer test funds bar">
+      <div id="dev-funds-bar" class="dev-funds-bar" role="region" aria-label="Developer test funds bar">
         <span class="dev-tag">DEV TEST BAR</span>
         <span class="dev-label">ADD FUNDS:</span>
         <button type="button" data-dev-fund="1000">+₹ 1,000</button>
@@ -83,10 +83,6 @@
           <div class="tool-tabs"><button class="tab active" data-tab="city">CITY</button><button class="tab" data-tab="infra">INFRA</button><button class="tab" data-tab="defence">DEFENCE</button><button class="tab" data-tab="models">3D MODELS</button></div>
           <div id="tool-list" class="tool-list"></div>
           <div class="panel-divider"></div>
-          <div class="panel-head"><span>WATER NETWORK</span><span class="status-pill" id="water-status">OFFLINE</span></div>
-          <p class="panel-desc">Connect the source to your elevated tank to unlock reliable water supply.</p>
-          <button id="pipe-puzzle" class="secondary-btn">◇ SOLVE PIPE PUZZLE <span>↗</span></button>
-          <div class="panel-divider"></div>
           <div class="panel-head"><span>QUICK ACTIONS</span></div>
           <button id="next-day" class="action-row">⏩ <span>Advance 30 days</span><b>→</b></button>
           <button id="ai-report" class="action-row">✦ <span>Ask resilience AI</span><b>→</b></button>
@@ -94,7 +90,7 @@
         </aside>
 
         <section class="world-wrap">
-          <div class="world-toolbar"><div class="world-location"><span>⌖</span> WARD 07 <i>·</i> NH-48 COASTAL SECTOR</div><div class="mode-bar"><div class="mode-switch" role="group" aria-label="Game mode"><button id="mode-view" class="mode-btn" title="View mode: move around and inspect">👁 VIEW</button><button id="mode-edit" class="mode-btn active" title="Edit mode: add, move, level, or remove">✎ EDIT</button></div><div id="edit-actions" class="edit-actions" role="group" aria-label="Edit action"><button id="action-add" class="edit-btn active" title="Add selected structure">+ ADD</button><button id="action-level" class="edit-btn" title="Level uneven terrain before building (₹40/tile)">⛰ LEVEL</button><button id="action-move" class="edit-btn" title="Move a placed structure within owned land">⇄ MOVE</button><button id="action-remove" class="edit-btn danger" title="Remove a placed structure with full refund">✕ REMOVE</button></div></div><div class="world-controls"><button id="ai-vision-btn" title="Toggle AI Digital Twin Flood & Waste Heatmap (V)">✦ AI VISION</button><button id="zoom-out">−</button><button id="zoom-in">+</button><button id="reset-view">⌖</button><button id="rotate-building" title="Rotate selected building">↻</button></div></div>
+          <div class="world-toolbar"><div class="world-location"><span>⌖</span> WARD 07 <i>·</i> NH-48 COASTAL SECTOR</div><div class="mode-bar"><div class="mode-switch" role="group" aria-label="Game mode"><button id="mode-view" class="mode-btn" title="View mode: move around and inspect">👁 VIEW</button><button id="mode-edit" class="mode-btn active" title="Edit mode: add, move, level, or remove">✎ EDIT</button></div><div id="edit-actions" class="edit-actions" role="group" aria-label="Edit action"><button id="action-add" class="edit-btn active" title="Add selected structure">+ ADD</button><button id="action-level" class="edit-btn" title="Level uneven terrain before building (₹40/tile)">⛰ LEVEL</button><button id="action-move" class="edit-btn" title="Move a placed structure within owned land">⇄ MOVE</button><button id="action-remove" class="edit-btn danger" title="Remove a placed structure with full refund">✕ REMOVE</button></div></div><div class="world-controls"><button id="ai-vision-btn" title="Toggle AI Digital Twin Flood & Waste Heatmap">✦ AI VISION</button><button id="zoom-out">−</button><button id="zoom-in">+</button><button id="reset-view">⌖</button><button id="rotate-building" title="Rotate selected building">↻</button></div></div>
           <div id="world" class="world"><canvas id="game-canvas"></canvas><div class="world-vignette"></div><div class="selection-hint" id="selection-hint">WASD / ARROWS TO PAN · LEVEL UNEVEN GROUND BEFORE BUILDING</div><div class="world-coords">X <span id="coord-x">—</span> / Y <span id="coord-y">—</span></div><div class="event-banner hidden" id="event-banner"></div></div>
           <div class="world-footer"><div><span class="legend-dot safe"></span> LEVELED PAD <span class="legend-dot uneven"></span> UNEVEN LAND <span class="legend-dot road"></span> ENTRY HIGHWAY <span class="legend-dot locked"></span> BEHIND ROAD</div><button id="weather-label" class="weather-btn" type="button" title="Click to cycle rain simulation (Auto / Clear / Light / Medium / Heavy)">☀ CLEAR SKIES · AUTO</button></div>
         </section>

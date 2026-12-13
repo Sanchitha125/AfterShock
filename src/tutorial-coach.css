@@ -1,0 +1,185 @@
+/* Compact direct tutorial dialogue box */
+.coach-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  pointer-events: none;
+  animation: coachFadeIn 0.22s ease-out;
+}
+
+@keyframes coachFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes coachRing {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #27d7f4, 0 0 14px rgba(39, 215, 244, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 3px #ffd44d, 0 0 18px rgba(255, 212, 77, 0.7);
+  }
+}
+
+.coach-spotlight {
+  position: fixed;
+  border-radius: 10px;
+  pointer-events: none;
+  transition:
+    left 0.28s ease,
+    top 0.28s ease,
+    width 0.28s ease,
+    height 0.28s ease,
+    opacity 0.2s ease;
+  animation: coachRing 1.7s ease-in-out infinite;
+}
+
+.coach-spotlight.hidden-spot {
+  opacity: 0;
+}
+
+.coach-card {
+  position: fixed;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  width: min(410px, 90vw);
+  z-index: 61;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 14px;
+  background: rgba(8, 22, 36, 0.94);
+  border: 1.5px solid #27d7f4;
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+}
+
+.coach-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.coach-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.07em;
+  color: #ffd44d;
+  text-transform: uppercase;
+}
+
+.coach-status-done {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(59, 227, 160, 0.16);
+  border: 1px solid #3be3a0;
+  color: #6ff5bf;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+}
+
+.coach-skip {
+  border: 1px solid rgba(160, 215, 235, 0.28);
+  background: transparent;
+  color: #9bc4d8;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.coach-skip:hover {
+  border-color: #3fe2ff;
+  color: #ffffff;
+}
+
+.coach-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: #e7f6fb;
+}
+
+.coach-text strong {
+  color: #ffd44d;
+}
+
+.coach-text em {
+  font-style: normal;
+  color: #5ee9ff;
+  font-weight: 600;
+}
+
+.coach-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.coach-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.coach-dot {
+  width: 10px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(160, 215, 235, 0.25);
+  transition: all 0.2s ease;
+}
+
+.coach-dot.done { background: #3be3a0; }
+.coach-dot.active { width: 20px; background: #ffd44d; }
+
+.coach-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coach-btn-back {
+  border: 1px solid rgba(145, 210, 235, 0.28);
+  background: rgba(14, 37, 58, 0.85);
+  color: #cbe8f5;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.coach-btn-back:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.coach-btn-next {
+  border: 0;
+  background: linear-gradient(135deg, #27d7f4, #0095eb);
+  color: #041320;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.coach-btn-next.finish {
+  background: linear-gradient(135deg, #3be3a0, #16b87b);
+}
