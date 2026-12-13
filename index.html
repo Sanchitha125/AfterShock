@@ -65,16 +65,15 @@
         <div class="top-stats"><div><small>TREASURY</small><b id="money">₹ 12,000</b></div><div><small>CITY VALUE</small><b id="city-value">0</b></div><div><small>POPULATION</small><b id="population">0</b></div><div><small>DAY</small><b id="day">01</b></div><div class="game-clock-box"><small id="time-phase">MORNING</small><b id="game-clock">08:00</b></div><div class="campaign-clock"><small>CAMPAIGN LEFT</small><b id="campaign-clock">10:00</b></div></div>
         <button id="guide-btn" class="icon-btn" title="Replay mascot tutorial">🎓</button><button id="mute-btn" class="icon-btn" title="Toggle sound effects">🔊</button><button id="save-btn" class="icon-btn" title="Save city">▣</button><button id="menu-btn" class="icon-btn" title="Main menu">☰</button>
       </header>
-      <!-- DEV ONLY: quick fund testing bar (remove before release) -->
-      <div id="dev-funds-bar" class="dev-funds-bar" role="region" aria-label="Developer test funds bar">
-        <span class="dev-tag">DEV TEST BAR</span>
-        <span class="dev-label">ADD FUNDS:</span>
+      <div id="dev-funds-bar" class="dev-funds-bar" role="region" aria-label="Funds from Intel">
+        <span class="dev-tag">FUNDS FROM INTEL</span>
+        <button type="button" id="intel-grant-game-btn" class="intel-grant-btn">⚡ EARN INTEL GRANT (+₹500 Cr)</button>
+        <span class="dev-label">CHALLENGE GRANTS:</span>
         <button type="button" data-dev-fund="1000">+₹ 1,000</button>
         <button type="button" data-dev-fund="5000">+₹ 5,000</button>
         <button type="button" data-dev-fund="25000">+₹ 25,000</button>
         <button type="button" data-dev-fund="100000">+₹ 1,00,000</button>
-        <div class="dev-custom"><input id="dev-fund-custom" type="number" min="1" step="500" value="10000" aria-label="Custom test funds amount" /><button type="button" id="dev-fund-add">+ ADD</button></div>
-        <button type="button" id="dev-fund-hide" class="dev-hide" title="Hide dev bar until reload">×</button>
+        <div class="dev-custom"><input id="dev-fund-custom" type="number" min="500" step="500" value="10000" aria-label="Custom Intel grant amount" /><button type="button" id="dev-fund-add">+ ALLOCATE</button></div>
       </div>
       <div id="campaign-warning" class="campaign-warning hidden" role="status">ONE MINUTE LEFT · FINISH YOUR CITY</div>
       <main class="game-layout">
@@ -96,17 +95,21 @@
         </section>
 
         <aside class="right-panel">
-          <div class="panel-head"><span>CITY VITALS</span><span class="live-tag">LIVE</span></div>
-          <div class="resilience-score"><div><small>RESILIENCE INDEX</small><strong id="resilience">24</strong><span>/ 100</span></div><div class="score-ring" id="score-ring"><span>✦</span></div></div>
-          <div class="metric"><div><span>⚡ POWER COVERAGE</span><b id="power-value">12%</b></div><div class="bar"><i id="power-bar" style="width:12%"></i></div></div>
-          <div class="metric"><div><span>💧 WATER SECURITY</span><b id="water-value">8%</b></div><div class="bar blue"><i id="water-bar" style="width:8%"></i></div></div>
-          <div class="metric"><div><span>🌿 GREEN COVER</span><b id="green-value">0%</b></div><div class="bar green"><i id="green-bar" style="width:0%"></i></div></div>
-          <div class="metric"><div><span>🏥 HEALTH ACCESS</span><b id="health-value">0%</b></div><div class="bar pink"><i id="health-bar" style="width:0%"></i></div></div>
-          <div class="metric"><div><span>🚦 TRAFFIC FLOW</span><b id="traffic-value">100%</b></div><div class="bar traffic"><i id="traffic-bar" style="width:100%"></i></div></div>
+          <div id="campaign-goals" class="campaign-goals"></div>
           <div class="panel-divider"></div>
           <div class="panel-head"><span>DISASTER LAB</span><span class="danger-tag">TEST YOUR CITY</span></div>
           <div class="disaster-grid"><button data-disaster="rain" class="disaster-btn"><span>🌧️</span><b>MONSOON</b><small>HEAVY RAIN</small></button><button data-disaster="quake" class="disaster-btn"><span>〰️</span><b>EARTHQUAKE</b><small>GROUND SHIFT</small></button><button data-disaster="tsunami" class="disaster-btn"><span>🌊</span><b>TSUNAMI</b><small>COASTAL SURGE</small></button></div>
           <div class="ai-card"><div class="ai-title"><span class="ai-spark">✦</span><b>RESILIENCE AI</b><span class="ai-local">ON-DEVICE</span></div><p id="ai-message">I'm mapping your city. Build essential services and I'll identify your biggest risk.</p><button id="ai-more">VIEW AI INSIGHT →</button><button id="ai-benchmark-btn" style="margin-top:6px;width:100%">⚡ INTEL AI BENCHMARK →</button></div>
+          <div id="city-vitals-panel" class="city-vitals-panel">
+            <div class="panel-divider"></div>
+            <div class="panel-head"><span>CITY VITALS</span><span class="live-tag">LIVE</span></div>
+            <div class="resilience-score"><div><small>RESILIENCE INDEX</small><strong id="resilience">24</strong><span>/ 100</span></div><div class="score-ring" id="score-ring"><span>✦</span></div></div>
+            <div class="metric"><div><span>⚡ POWER COVERAGE</span><b id="power-value">12%</b></div><div class="bar"><i id="power-bar" style="width:12%"></i></div></div>
+            <div class="metric"><div><span>💧 WATER SECURITY</span><b id="water-value">8%</b></div><div class="bar blue"><i id="water-bar" style="width:8%"></i></div></div>
+            <div class="metric"><div><span>🌿 GREEN COVER</span><b id="green-value">0%</b></div><div class="bar green"><i id="green-bar" style="width:0%"></i></div></div>
+            <div class="metric"><div><span>🏥 HEALTH ACCESS</span><b id="health-value">0%</b></div><div class="bar pink"><i id="health-bar" style="width:0%"></i></div></div>
+            <div class="metric"><div><span>🚦 TRAFFIC FLOW</span><b id="traffic-value">100%</b></div><div class="bar traffic"><i id="traffic-bar" style="width:100%"></i></div></div>
+          </div>
         </aside>
       </main>
       <footer class="bottom-hud"><div class="hud-left"><span class="hud-dot"></span> SIMULATION ACTIVE <span class="hud-sep">|</span><span id="selected-label">TOOL: NONE</span></div><div class="perf-hud"><span>FPS <b id="fps">—</b></span><span>RENDERER <b id="renderer">WEBGL</b></span><span>AI <b id="ai-hardware">LOCAL CPU</b></span><span>DEVICE <b id="device-label">DETECTING</b></span></div></footer>

@@ -6,10 +6,12 @@ import './app.css';
 import './intro.css';
 import './game.css';
 import './intel-chip.css';
+import './intel-rescue.css';
 import './story-comic.css';
 import './tutorial-coach.css';
 import { openDrainagePipeMiniGame } from './pipeMinigame.js';
 import { launchIntelChipPuzzle } from './intelChipPuzzle.js';
+import { launchIntelPowerUpRescue } from './intelRescueGame.js';
 import { detectHardwareProfile, runBatchInference, runIntelBenchmark } from './intelAiEngine.js';
 import { launchIntroComicStory } from './storyComic.js';
 import { launchGameBasicsTutorial, notifyGameTutorial } from './tutorialCoach.js';
@@ -42,33 +44,37 @@ const tools={
  city:[
   ['home','🏠','Homes',650,'Residential capacity (40–260). Consumes power & water along roads.'],
   ['hotel','🏨','Hotel',1400,'Houses 120 visitors (+40 jobs). Needs road power & water.'],
-  ['hospital','🏥','Civil Hospital',1800,'Boosts city health +60% & saves lives. Consumes power & water.'],
+  ['hospital','🏥','City Hospital',1800,'Boosts city health +60% & saves lives. Consumes power & water.'],
   ['school','🏫','Public School',1200,'Provides +80 jobs & trust. Needs road-linked power & water.'],
-  ['park','🌳','Maidan / Park',450,'Adds +18% green cover & monsoon rain soak. +55 City Value.'],
-  ['market','🏬','Bazaar / Market',900,'Trade & mandi hub (+180 jobs, +220 Value). Needs road power & water.'],
+  ['park','🌳','City Park',450,'Adds +18% green cover & monsoon rain soak. +55 City Value.'],
+  ['market','🏬','Trade Market',900,'Trade & commerce hub (+180 jobs, +220 Value). Needs road power & water.'],
   ['intel','◈','Intel Office',10000,'Disaster-immune (+450 Value, +₹2k/3d). Solve the Silicon Architect router to deploy.'],
-  ['fire','🚒','Fire station',1450,'Emergency crew (+90 City Value). Needs road power & water.']
+  ['fire','🚒','Fire Station',1450,'Emergency crew (+90 City Value). Needs road power & water.']
  ],
  infra:[
   ['road','🛣️','Road',90,'Carries traffic, power, water & drainage to buildings. +25 Value.'],
   ['signal','🚦','Traffic Signal',350,'Place on road junctions to cut gridlock & boost flow. +35 Value.'],
   ['roundabout','⭕','Roundabout',650,'Non-stop 4-way road hub with zero red-light wait. +75 City Value.'],
-  ['power','⚡','Power plant',1700,'Adds +50 Power capacity to connected roads & +100 jobs. +100 Value.'],
-  ['water','🚰','Jal Water Tank',1150,'Adds +45 Water supply to connected roads. +80 City Value.'],
-  ['drain','▤','Storm Nala Drain',550,'Drains monsoon puddles on connected roads & keeps asphalt safe.'],
-  ['pump','💧','Pump station',1250,'Heavy road drainage (7 tiles) & flood protection. +85 City Value.'],
-  ['waste','♻️','Waste & Recycling Hub',220,'Clears urban waste & prevents drain clogging during monsoons. +45 Value.'],
-  ['pipe','〰️','Pipe link',120,'Extends water supply lines across tiles. +15 City Value.']
+  ['power','⚡','Power Station',1700,'Adds +50 Power capacity to connected roads & +100 jobs. +100 Value.'],
+  ['water','🚰','Water Tank',1150,'Adds +45 Water supply to connected roads. +80 City Value.'],
+  ['drain','▤','Storm Drain',550,'Drains monsoon puddles on connected roads & keeps asphalt safe.'],
+  ['pump','💧','Pump Station',1250,'Heavy road drainage (7 tiles) & flood protection. +85 City Value.'],
+  ['waste','♻️','Waste Hub',220,'Clears urban waste & prevents drain clogging during monsoons. +45 Value.'],
+  ['pipe','〰️','Water Pipe',120,'Extends water supply lines across tiles. +15 City Value.'],
+  ['lamp','💡','Street Lamp',80,'Dual-arm LED streetlamp. Place on any road or flat tile. +15 Value.'],
+  ['lantern','🏮','Garden Lantern',95,'Warm heritage lantern post. Place on roads or flat tiles. +20 Value.'],
+  ['lightarch','✨','Light Arch',160,'Illuminated road & plaza gateway. Spans cleanly over roads! +30 Value.'],
+  ['floodlight','🔦','Floodlight Tower',180,'Tall 4-lamp mast for junctions, parks & hubs. +35 Value.']
  ],
  defence:[
-  ['seawall','🧱','Sea wall',900,'Shields coastline vs tsunami surges. +70 City Value.'],
-  ['shelter','🛟','Safe shelter',1300,'Immune to all calamities. Shelters up to 100 residents during evacuation alarms.'],
-  ['quake','🏗️','Quake-safe hub',1550,'Seismic shield +5% power boost. Adds +100 City Value.'],
+  ['seawall','🧱','Sea Wall',900,'Shields coastline vs tsunami surges. +70 City Value.'],
+  ['shelter','🛟','Safe Shelter',1300,'Immune to all calamities. Shelters up to 100 residents during evacuation alarms.'],
+  ['quake','🏗️','Seismic Hub',1550,'Seismic shield +5% power boost. Adds +100 City Value.'],
   ['wetland','🪷','Wetland',700,'Flood buffer & +18% green cover. Adds +60 City Value.']
  ],
  models:[]
 };
-const houseTypes={small:{name:'Small House',cost:450,capacity:40,desc:'Compact starter home (capacity: 40).'},big:{name:'Big House',cost:950,capacity:100,desc:'Roomy two-storey family home (capacity: 100).'},villa:{name:'Villa',cost:1650,capacity:140,desc:'Spacious premium home with garden wing (capacity: 140).'},apartments:{name:'2 Apartments',cost:2200,capacity:260,desc:'Two apartment buildings placed together (capacity: 260).'}};
+const houseTypes={small:{name:'Family Home',cost:450,capacity:40,desc:'Compact starter home (capacity: 40).'},big:{name:'Townhome',cost:950,capacity:100,desc:'Roomy two-storey family home (capacity: 100).'},villa:{name:'Modern Villa',cost:1650,capacity:140,desc:'Spacious premium home with garden wing (capacity: 140).'},apartments:{name:'Apartments',cost:2200,capacity:260,desc:'Two apartment buildings placed together (capacity: 260).'}};
 const HOTEL_CAPACITY=120;
 const SHELTER_CAPACITY=100;
 const roadTypes={
@@ -77,17 +83,17 @@ const roadTypes={
  crosswalk:{name:'Crosswalk Road',cost:110,part:'Road_Crosswalk',desc:'Straight road with pedestrian crossing. Press R to rotate.'},
  curve:{name:'Curved Road',cost:95,part:'Road_Curve',desc:'90° corner turn segment. Press R to rotate.'},
  tee:{name:'T-Junction',cost:120,part:'Road_TJunction',desc:'Three-way road junction. Press R to rotate.'},
- intersection:{name:'4-Way Intersection',cost:140,part:'Road_Intersection',desc:'Four-way crossroads segment.'}
+ intersection:{name:'4-Way Junction',cost:140,part:'Road_Intersection',desc:'Four-way crossroads segment.'}
 };
 const ROAD_KIT_PARTS=[
- {id:'road-part-straight',name:'Road: Straight',part:'Road_Straight',variant:'straight',cost:90},
- {id:'road-part-crosswalk',name:'Road: Crosswalk',part:'Road_Crosswalk',variant:'crosswalk',cost:110},
- {id:'road-part-curve',name:'Road: Curve',part:'Road_Curve',variant:'curve',cost:95},
- {id:'road-part-tee',name:'Road: T-Junction',part:'Road_TJunction',variant:'tee',cost:120},
- {id:'road-part-intersection',name:'Road: 4-Way Intersection',part:'Road_Intersection',variant:'intersection',cost:140}
+ {id:'road-part-straight',name:'Straight Road',part:'Road_Straight',variant:'straight',cost:90},
+ {id:'road-part-crosswalk',name:'Crosswalk Road',part:'Road_Crosswalk',variant:'crosswalk',cost:110},
+ {id:'road-part-curve',name:'Curved Road',part:'Road_Curve',variant:'curve',cost:95},
+ {id:'road-part-tee',name:'T-Junction',part:'Road_TJunction',variant:'tee',cost:120},
+ {id:'road-part-intersection',name:'4-Way Junction',part:'Road_Intersection',variant:'intersection',cost:140}
 ];
 const allTools=Object.fromEntries(Object.values(tools).flat().map(t=>[t[0],{id:t[0],icon:t[1],name:t[2],cost:t[3],desc:t[4]}]));
-let scene,camera,renderer,controls,raycaster,mouse,buildingGroup,waterGroup,groundGroup,trafficGroup,trafficOverlayGroup,crashGroup,waterPuddleGroup,utilityOverlayGroup,weatherGroup,peopleGroup,effectsGroup,apartmentModel,hospitalModel,sunLight,fillLight,hemiLight,frameCount=0,lastFps=performance.now(),lastCycleFrame=0,lastCampaignFrame=0,lastTrafficFrame=0,lastPeopleFrame=0,lastArrivalTime=0,lastCampaignDisplay=-1,placementGhost=null,lockOverlays=new Map(),terrainMesh=null,terrainGeometry=null,activeDisaster=null,rainSim=null;
+let scene,camera,renderer,controls,raycaster,mouse,buildingGroup,waterGroup,groundGroup,trafficGroup,trafficOverlayGroup,crashGroup,waterPuddleGroup,utilityOverlayGroup,weatherGroup,peopleGroup,effectsGroup,vaporCoinGroup,apartmentModel,hospitalModel,sunLight,fillLight,hemiLight,frameCount=0,lastFps=performance.now(),lastCycleFrame=0,lastCampaignFrame=0,lastTrafficFrame=0,lastPeopleFrame=0,lastArrivalTime=0,lastCampaignDisplay=-1,placementGhost=null,lockOverlays=new Map(),terrainMesh=null,terrainGeometry=null,activeDisaster=null,rainSim=null;
 const highwayVehicles=[],cityCars=[],roadTraffic=new Map(),cityPeople=[],trafficCrashes=[];
 const disasterShake=new THREE.Vector3();
 let campaignAudioContext=null;
@@ -99,15 +105,117 @@ const M={grass:mat('#83b99a'),grass2:mat('#91c6a2'),sand:mat('#d8c18e'),water:ma
 const streetLampMat=new THREE.MeshStandardMaterial({color:'#e9c66c',roughness:.4,emissive:'#ffcf70',emissiveIntensity:0});
 const headlightMat=new THREE.MeshStandardMaterial({color:'#fff8d6',roughness:.3,emissive:'#fff4b8',emissiveIntensity:0});
 const taillightMat=new THREE.MeshStandardMaterial({color:'#d94b43',roughness:.4,emissive:'#ff4d42',emissiveIntensity:0});
+const nightWindowMats=new Set();
+const nightLampMats=new Set();
+const nightPoolMats=new Set();
+const LIGHT_DECOR_IDS=new Set(['lamp','lantern','lightarch','floodlight','model:street-lamp','model:garden-lantern','model:light-arch','model:floodlight-tower','model:town-streetlight-set']);
+const isLightDecorId=(id)=>LIGHT_DECOR_IDS.has(id);
+let _glowPoolTexture=null;
+function getGlowPoolTexture(){
+ if(_glowPoolTexture)return _glowPoolTexture;
+ const c=document.createElement('canvas');c.width=128;c.height=128;
+ const g=c.getContext('2d');
+ const grad=g.createRadialGradient(64,64,4,64,64,62);
+ grad.addColorStop(0,'rgba(255, 232, 168, 0.92)');
+ grad.addColorStop(0.45,'rgba(255, 208, 120, 0.42)');
+ grad.addColorStop(1,'rgba(255, 195, 95, 0)');
+ g.fillStyle=grad;g.fillRect(0,0,128,128);
+ _glowPoolTexture=new THREE.CanvasTexture(c);
+ _glowPoolTexture.colorSpace=THREE.SRGBColorSpace;
+ return _glowPoolTexture;
+}
+function makeNightGlowPool(radius=1.05,tint='#ffd68a'){
+ const m=new THREE.MeshBasicMaterial({map:getGlowPoolTexture(),color:tint,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+ nightPoolMats.add(m);
+ const mesh=new THREE.Mesh(new THREE.PlaneGeometry(radius*2,radius*2),m);
+ mesh.rotation.x=-Math.PI/2;
+ mesh.position.y=.032;
+ mesh.name='night-glow-pool';
+ return mesh;
+}
+function registerModelNightGlow(root,modelPath=''){
+ if(!root)return;
+ const isTech=/intel|power|seismic|floodlight/i.test(modelPath);
+ const matCloneMap=new Map();
+ root.traverse(o=>{
+  if(!o.isMesh||!o.material)return;
+  const srcList=Array.isArray(o.material)?o.material:[o.material];
+  const outList=srcList.map(orig=>{
+   if(!orig)return orig;
+   if(matCloneMap.has(orig))return matCloneMap.get(orig);
+   const m=orig.clone();
+   matCloneMap.set(orig,m);
+   const label=`${o.name||''} ${m.name||''}`;
+   const col=m.color;
+   const existingEmissive=m.emissive?m.emissive.getHex():0;
+   const isLampName=/lamp|bulb|light|lantern|beacon|glow|neon|sign|flood/i.test(label);
+   const isGlassName=/glass|window|win|pane|glaze|screen|skylight/i.test(label);
+   const isTransGlass=Boolean(m.transparent||(typeof m.opacity==='number'&&m.opacity<0.97));
+   const isPaintedGlass=Boolean(col&&((col.b>col.r*1.16&&col.b>.34&&(m.roughness??1)<=.7)||(col.r>.78&&col.g>.7&&col.b<.55&&(m.roughness??1)<=.55)));
+   if(isLampName||(existingEmissive!==0&&!/metal|steel|concrete|roof|wall|brick|wood/i.test(label))){
+    if(m.emissive){
+     if(existingEmissive===0)m.emissive.set(col&&col.b>col.r*1.1?'#70e8ff':'#ffd479');
+     m.userData.baseEmissive=Math.max(0,m.emissiveIntensity||0);
+     nightLampMats.add(m);
+    }
+   }else if(isGlassName||isTransGlass||isPaintedGlass){
+    if(m.emissive){
+     m.emissive.set(isTech?'#5de4ff':'#ffd37a');
+     m.userData.baseEmissive=0;
+     nightWindowMats.add(m);
+    }
+   }
+   return m;
+  });
+  o.material=Array.isArray(o.material)?outList:outList[0];
+ });
+}
 
 const catalogLoader=new GLTFLoader();
 const modelCache=new Map();
 const modelLoading=new Map();
 const ROAD_KIT_PATH='/models/catalog/town-streets/town-streets/town-road-kit.glb';
-const STRUCTURE_MODELS={hospital:'/models/catalog/low-poly-hospital.glb',school:'/models/catalog/school/school/red-brick-school.glb',market:'/models/market.glb',intel:'/models/Intel_Office.glb',fire:'/models/catalog/brick-fire-station.glb',park:'/models/catalog/town-streets/town-streets/outdoor-fitness-park.glb',wetland:'/models/catalog/town-streets/town-streets/park-footbridge.glb',shelter:'/models/catalog/town-streets/town-streets/civic-town-hall.glb',quake:'/models/catalog/town-streets/town-streets/low-poly-courthouse.glb',power:'/models/catalog/town-streets/town-streets/gas-station-pump-island.glb',pump:'/models/catalog/town-streets/town-streets/ev-charging-station.glb',waste:'/models/WasteManagementHub.glb',seawall:'/models/catalog/town-streets/town-streets/town-sidewalk-kit.glb',bus:'/models/catalog/low-poly-city-bus.glb',roundabout:'/models/catalog/town-roundabout-island.glb'};
+const STRUCTURE_MODELS={
+ hospital:'/models/catalog/low-poly-hospital.glb',
+ school:'/models/catalog/school/school/red-brick-school.glb',
+ market:'/models/market.glb',
+ intel:'/models/Intel_Office.glb',
+ fire:'/models/catalog/brick-fire-station.glb',
+ park:'/models/catalog/town-streets/town-streets/outdoor-fitness-park.glb',
+ wetland:'/models/wetland.glb',
+ shelter:'/models/safe-shelter.glb',
+ quake:'/models/seismic-hub.glb',
+ power:'/models/power-station.glb',
+ pump:'/models/pump-station.glb',
+ water:'/models/water-tank.glb',
+ drain:'/models/storm-drain.glb',
+ hotel:'/models/hotel.glb',
+ waste:'/models/WasteManagementHub.glb',
+ seawall:'/models/sea-wall.glb',
+ bus:'/models/catalog/low-poly-city-bus.glb',
+ roundabout:'/models/catalog/town-roundabout-island.glb',
+ lamp:'/models/street-lamp.glb',
+ lantern:'/models/garden-lantern.glb',
+ lightarch:'/models/light-arch.glb',
+ floodlight:'/models/floodlight-tower.glb'
+};
 const EXTRA_CATALOG_ASSETS=[
- {id:'city-market',name:'Market Building',category:'shops-and-restaurants',path:'/models/market.glb',customCost:900,desc:'3D Market · Trade hub adding +180 jobs & +220 City Value.'},
- {id:'intel-office',name:'Intel Office',category:'root',path:'/models/Intel_Office.glb',customCost:10000,desc:'Disaster-immune (+450 Value, +₹2k/3d) · solve the Silicon Architect router to deploy.'}
+ {id:'city-market',name:'Trade Market',category:'shops-and-restaurants',path:'/models/market.glb',customCost:900,desc:'Trade & commerce hub adding +180 jobs & +220 City Value.'},
+ {id:'intel-office',name:'Intel Office',category:'root',path:'/models/Intel_Office.glb',customCost:10000,desc:'Disaster-immune (+450 Value, +₹2k/3d) · solve the Silicon Architect router to deploy.'},
+ {id:'city-hotel',name:'City Hotel',category:'shops-and-restaurants',path:'/models/hotel.glb',customCost:1400,desc:'Houses 120 visitors and +40 jobs.'},
+ {id:'power-station',name:'Power Station',category:'root',path:'/models/power-station.glb',customCost:1700,desc:'Supplies +50 Power along connected roads.'},
+ {id:'water-tank',name:'Water Tank',category:'root',path:'/models/water-tank.glb',customCost:1150,desc:'Supplies +45 Water along connected roads.'},
+ {id:'pump-station',name:'Pump Station',category:'root',path:'/models/pump-station.glb',customCost:1250,desc:'Heavy stormwater pumping & drainage.'},
+ {id:'storm-drain',name:'Storm Drain',category:'town-streets',path:'/models/storm-drain.glb',customCost:550,desc:'Drains road floodwater; click in View mode for pipe puzzle.'},
+ {id:'waste-hub',name:'Waste Hub',category:'root',path:'/models/WasteManagementHub.glb',customCost:220,desc:'Recycles waste & prevents monsoon drain clogging.'},
+ {id:'safe-shelter',name:'Safe Shelter',category:'root',path:'/models/safe-shelter.glb',customCost:1300,desc:'Calamity-immune evacuation shelter (100 capacity).'},
+ {id:'sea-wall',name:'Sea Wall',category:'town-streets',path:'/models/sea-wall.glb',customCost:900,desc:'Coastal barrier protecting land from tsunami surges.'},
+ {id:'seismic-hub',name:'Seismic Hub',category:'root',path:'/models/seismic-hub.glb',customCost:1550,desc:'Base-isolated earthquake damping hub.'},
+ {id:'wetland-basin',name:'Wetland',category:'town-streets',path:'/models/wetland.glb',customCost:700,desc:'Natural flood-soaking marshland & green cover.'},
+ {id:'street-lamp',name:'Street Lamp',category:'town-streets',path:'/models/street-lamp.glb',customCost:80,desc:'Decorative LED streetlamp for roads & walkways.'},
+ {id:'garden-lantern',name:'Garden Lantern',category:'town-streets',path:'/models/garden-lantern.glb',customCost:95,desc:'Warm park & street corner lantern post.'},
+ {id:'light-arch',name:'Light Arch',category:'town-streets',path:'/models/light-arch.glb',customCost:160,desc:'Glowing decorative arch that spans across roads.'},
+ {id:'floodlight-tower',name:'Floodlight Tower',category:'town-streets',path:'/models/floodlight-tower.glb',customCost:180,desc:'Tall 4-lamp floodlight mast for hubs & junctions.'}
 ];
 const HOUSE_MODELS={small:'/models/catalog/suburban-family-house.glb',big:'/models/catalog/houses/houses/modern-grey-townhome.glb',villa:'/models/catalog/modern-flat-roof-villa.glb',apartments:'/models/catalog/brick-apartment-building.glb'};
 const SOURCE_MODEL_NAMES=new Set(['brick-apartment-building.glb','brick-fire-station.glb','civic-town-hall.glb','low-poly-city-bus.glb','low-poly-hospital.glb','modern-flat-roof-villa.glb','suburban-family-house.glb','town-roundabout-island.glb','modern-grey-townhome.glb','ranch-bungalow.glb','red-brick-school.glb','hotel-room-set.glb','supermarket-checkout-set.glb','gas-station-pump-island.glb','low-poly-courthouse.glb','modern-public-library.glb','outdoor-fitness-park.glb','town-atm-booth.glb','town-bus-stop.glb','town-road-kit.glb','town-welcome-sign.glb']);
@@ -194,6 +302,7 @@ function addRoadPart(group,partName,onReady){
  loadRoadPart(partName).then(model=>{
   if(!model||!group.parent)return;
   const keepSignal=group.getObjectByName('traffic-signal-rig');
+  const keepLight=group.getObjectByName('light-decor-rig');
   const keepApron=group.getObjectByName('highway-apron');
   group.clear();
   const pad=new THREE.Mesh(new THREE.BoxGeometry(TILE,.02,TILE),M.road);
@@ -205,19 +314,66 @@ function addRoadPart(group,partName,onReady){
   clone.position.y=.012;
   group.add(clone);
   if(keepSignal)group.add(keepSignal);
+  if(keepLight)group.add(keepLight);
   if(keepApron){keepApron.rotation.y=-(group.rotation?.y||0);group.add(keepApron)}
   onReady?.(clone);
  });
 }
-function normalizeCatalogModel(source){const model=source.clone(true);model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());const scale=.88/Math.max(size.x||1,size.z||1,size.y*.75||1);model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);model.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});return model}
-function loadCatalogModel(path){if(modelCache.has(path))return Promise.resolve(modelCache.get(path));if(modelLoading.has(path))return modelLoading.get(path);const promise=new Promise(resolve=>catalogLoader.load(path,gltf=>{const model=normalizeCatalogModel(gltf.scene);modelCache.set(path,model);resolve(model)},undefined,()=>resolve(null)));modelLoading.set(path,promise);return promise}
-function addCatalogModel(group,path){loadCatalogModel(path).then(model=>{if(model&&group.parent)group.add(model.clone(true))})}
-async function loadCatalogModels(){try{const fullCatalog=await(await fetch('/models/catalog.json')).json();const baseCatalog=fullCatalog.filter(item=>SOURCE_MODEL_PATHS.has(item.path)&&item.path!==ROAD_KIT_PATH);
+function normalizeCatalogModel(source,modelPath=''){
+ const model=source.clone(true);model.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ const maxFoot=Math.max(size.x||1,size.z||1);
+ let sx,sy,sz;
+ if(modelPath.includes('sea-wall.glb')){
+  const spanScale=(TILE+.03)/Math.max(size.z||1,maxFoot);
+  sx=spanScale*1.14;sy=spanScale*1.48;sz=spanScale;
+ }else if(modelPath.includes('town-roundabout-island.glb')){
+  const s=(TILE+.008)/maxFoot;sx=sy=sz=s;
+ }else if(modelPath.includes('wetland.glb')){
+  const s=(TILE+.024)/maxFoot;sx=sy=sz=s;
+ }else if(modelPath.includes('storm-drain.glb')){
+  const s=(TILE*.98)/maxFoot;sx=sy=sz=s;
+ }else if(modelPath.includes('outdoor-fitness-park.glb')){
+  const s=(TILE*.97)/maxFoot;sx=sy=sz=s;
+ }else{
+  const s=.88/Math.max(maxFoot,size.y*.75||1);sx=sy=sz=s;
+ }
+ model.scale.set(sx,sy,sz);
+ model.position.set(-center.x*sx,-bounds.min.y*sy,-center.z*sz);
+ model.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});
+ registerModelNightGlow(model,modelPath);
+ return model;
+}
+function loadCatalogModel(path){if(modelCache.has(path))return Promise.resolve(modelCache.get(path));if(modelLoading.has(path))return modelLoading.get(path);const promise=new Promise(resolve=>catalogLoader.load(path,gltf=>{const model=normalizeCatalogModel(gltf.scene,path);modelCache.set(path,model);resolve(model)},undefined,()=>resolve(null)));modelLoading.set(path,promise);return promise}
+function addCatalogModel(group,path,onReady){loadCatalogModel(path).then(model=>{if(model&&group.parent){const clone=model.clone(true);group.add(clone);onReady?.(clone)}})}
+const MODEL_DISPLAY_NAMES={
+ 'Brick Apartment Building':'Brick Apartments',
+ 'Brick Fire Station':'Fire Station',
+ 'Civic Town Hall':'Town Hall',
+ 'Low Poly City Bus':'City Bus',
+ 'Low Poly Hospital':'City Hospital',
+ 'Modern Flat Roof Villa':'Modern Villa',
+ 'Suburban Family House':'Family Home',
+ 'Town Roundabout Island':'Roundabout',
+ 'Modern Grey Townhome':'Townhome',
+ 'Ranch Bungalow':'Bungalow',
+ 'Red Brick School':'Public School',
+ 'Hotel Room Set':'Hotel Suite',
+ 'Supermarket Checkout Set':'Supermarket',
+ 'Gas Station Pump Island':'Fuel Station',
+ 'Low Poly Courthouse':'Courthouse',
+ 'Modern Public Library':'Public Library',
+ 'Outdoor Fitness Park':'Fitness Park',
+ 'Town Atm Booth':'ATM Kiosk',
+ 'Town Bus Stop':'Bus Stop',
+ 'Town Welcome Sign':'Welcome Gate'
+};
+async function loadCatalogModels(){try{const fullCatalog=await(await fetch('/models/catalog.json')).json();const baseCatalog=fullCatalog.filter(item=>SOURCE_MODEL_PATHS.has(item.path)&&item.path!==ROAD_KIT_PATH).map(item=>({...item,name:MODEL_DISPLAY_NAMES[item.name]||item.name}));
 const splitRoads=ROAD_KIT_PARTS.map(entry=>({id:entry.id,name:entry.name,category:'town-streets',path:ROAD_KIT_PATH,roadPart:entry.part,roadCost:entry.cost}));
 const catalog=[...EXTRA_CATALOG_ASSETS,...baseCatalog,...splitRoads];
-tools.models=catalog.map((item,index)=>{const id=`model:${item.id}`;const cost=item.customCost||item.roadCost||(300+(index%5)*50);allTools[id]={id,icon:item.roadPart?'🛣️':item.id==='intel-office'?'🏢':item.category==='houses'?'🏠':item.category==='school'?'🎓':item.category==='shops-and-restaurants'?'🏪':'◈',name:item.name,cost,desc:item.desc||`3D model · ${item.category}`};item.toolId=id;return[id,'◈',item.name,cost,`3D · ${item.category}`]});modelCache.catalog=catalog;state.buildings.forEach(building=>{if(building.id.startsWith('model:')&&building.status==='operational'){building.mesh.clear();const item=catalog.find(entry=>entry.toolId===building.id);if(item?.roadPart)addRoadPart(building.mesh,item.roadPart);else if(item)addCatalogModel(building.mesh,item.path)}});if(state.tab==='models')renderTools()}catch(error){console.warn('Could not load 3D model catalog',error)}}
-new GLTFLoader().load('/models/apartment.glb',g=>{apartmentModel=g.scene;apartmentModel.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});state.buildings.forEach(b=>{if(b.id==='home'&&b.variant==='apartments'&&b.status==='operational')replaceModel(b.mesh,'home',b.variant)})});
-new GLTFLoader().load('/models/hospital.glb',g=>{hospitalModel=g.scene;hospitalModel.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(hospitalModel),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),scale=1.1/Math.max(size.x,size.z);hospitalModel.scale.setScalar(scale);hospitalModel.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);hospitalModel.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});state.buildings.forEach(b=>{if(b.id==='hospital')replaceModel(b.mesh,'hospital')})});
+tools.models=catalog.map((item,index)=>{const id=`model:${item.id}`;const cost=item.customCost||item.roadCost||(300+(index%5)*50);allTools[id]={id,icon:item.roadPart?'🛣️':item.id==='intel-office'?'🏢':item.category==='houses'?'🏠':item.category==='school'?'🎓':item.category==='shops-and-restaurants'?'🏪':'◈',name:item.name,cost,desc:item.desc||`3D model · ${item.category}`};item.toolId=id;return[id,'◈',item.name,cost,`3D · ${item.category}`]});modelCache.catalog=catalog;state.buildings.forEach(building=>{if(building.id.startsWith('model:')&&building.status==='operational'){if(isConnectableId(building.id)){rebuildBuildingMesh(building);return}building.mesh.clear();const item=catalog.find(entry=>entry.toolId===building.id);if(item?.roadPart)addRoadPart(building.mesh,item.roadPart);else if(item)addCatalogModel(building.mesh,item.path)}});if(state.tab==='models')renderTools()}catch(error){console.warn('Could not load 3D model catalog',error)}}
+new GLTFLoader().load('/models/apartment.glb',g=>{apartmentModel=g.scene;apartmentModel.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});registerModelNightGlow(apartmentModel,'apartment');state.buildings.forEach(b=>{if(b.id==='home'&&b.variant==='apartments'&&b.status==='operational')replaceModel(b.mesh,'home',b.variant)})});
+new GLTFLoader().load('/models/hospital.glb',g=>{hospitalModel=g.scene;hospitalModel.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(hospitalModel),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),scale=1.1/Math.max(size.x,size.z);hospitalModel.scale.setScalar(scale);hospitalModel.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);hospitalModel.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});registerModelNightGlow(hospitalModel,'hospital');state.buildings.forEach(b=>{if(b.id==='hospital')replaceModel(b.mesh,'hospital')})});
 
 function replaceModel(group,type,variant='small'){group.clear();if(type==='home')addCatalogModel(group,HOUSE_MODELS[variant]||HOUSE_MODELS.small);if(type==='hospital')addCatalogModel(group,STRUCTURE_MODELS.hospital)}
 function addHouseModel(group,variant='small'){
@@ -310,16 +466,26 @@ function terrainColorAt(x,z,h){
  const n=Math.sin(x*.33+z*.27)*.5+.5;
  const patch=Math.sin(x*.13-z*.19)*.5+.5;
  const fine=Math.sin(x*1.25-z*.95)*.5+.5;
+ const gridX=Math.abs(((x%6.72)+6.72)%6.72-3.36);
+ const gridZ=Math.abs(((z%6.72)+6.72)%6.72-3.36);
+ const oldStreet=gridX<.56||gridZ<.56;
+ const ruinYard=(Math.sin(x*.42)*Math.cos(z*.42))>.28;
  if(cz<=0&&isTileLeveled(c,r)){
   const checker=((c+r)&1)===0;
   if(patch>.56)return checker?'#9eb07a':'#94a672';
   return checker?(fine>.5?'#b2a67a':'#aa9e73'):(fine>.5?'#a79b71':'#9e936b');
  }
- if(cz>0)return h>.52?'#bfad80':patch>.55?'#8e9569':n>.5?'#9b9068':'#8c805d';
- if(h>.62)return '#d4c398';
- if(h>.38)return n>.5?'#c1af7f':'#b5a576';
- if(h<.06)return patch>.5?'#8f9768':'#979065';
- return patch>.55?(fine>.45?'#9ba16d':'#919765'):(n>.52?'#b4a274':'#a39369');
+ if(cz>0){
+  if(oldStreet)return fine>.5?'#747872':'#6a6e68';
+  if(ruinYard)return n>.5?'#9b826a':'#8e7660';
+  return h>.52?'#ad9c79':patch>.55?'#7f8c66':n>.5?'#8c8266':'#7b745d';
+ }
+ if(oldStreet)return fine>.45?'#757871':'#696d66';
+ if(ruinYard)return n>.5?'#9e836b':'#8f7861';
+ if(h>.62)return '#b8a885';
+ if(h>.38)return n>.5?'#a89875':'#998b6a';
+ if(h<.06)return patch>.5?'#7c8861':'#858262';
+ return patch>.55?(fine>.45?'#869267':'#7c885f'):(n>.52?'#9d8d6b':'#8d8062');
 }
 function districtAt(c,r){for(const [id,d] of Object.entries(districtDefs)){if(d.tiles.some(([x1,y1,x2,y2])=>c>=x1&&c<=x2&&r>=y1&&r<=y2))return id}return 'central'}
 function addBox(p,x,y,z,sx,sy,sz,m,cast=true){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y+sy/2,z);o.castShadow=cast;o.receiveShadow=true;p.add(o);return o}
@@ -379,6 +545,54 @@ function detachSignalFromRoad(b){
  b.signalLights=null;
  return refund;
 }
+function makeLightDecorGroup(decorId,onRoad=false){
+ const rig=new THREE.Group();
+ rig.name='light-decor-rig';
+ const isArch=decorId==='lightarch'||decorId==='model:light-arch';
+ const isFlood=decorId==='floodlight'||decorId==='model:floodlight-tower';
+ const isCyan=isArch||isFlood;
+ rig.add(makeNightGlowPool(isFlood?1.5:isArch?1.35:1.05,isCyan?'#7ceeff':'#ffd68a'));
+ const path=STRUCTURE_MODELS[decorId]||modelCache.catalog?.find(e=>e.toolId===decorId)?.path||STRUCTURE_MODELS.lamp;
+ loadCatalogModel(path).then(model=>{
+  if(!model||!rig.parent)return;
+  const clone=model.clone(true);
+  if(onRoad){
+   if(isArch){
+    clone.scale.multiplyScalar(1.06);
+    clone.position.y=.02;
+   }else{
+    clone.scale.multiplyScalar(.72);
+    clone.position.set(-.38,.02,-.38);
+   }
+  }
+  rig.add(clone);
+ });
+ return rig;
+}
+function attachLightDecorToRoad(b,decorId,rot=0,free=false,cost=80){
+ if(!b||!b.mesh)return false;
+ if(b.lightDecorGroup&&b.lightDecorGroup.parent)b.lightDecorGroup.parent.remove(b.lightDecorGroup);
+ const rig=makeLightDecorGroup(decorId,true);
+ rig.rotation.y=(rot||0)-(b.mesh.rotation.y||0);
+ b.mesh.add(rig);
+ b.hasLightDecor=true;
+ b.lightDecorId=decorId;
+ b.lightDecorRot=rot||0;
+ b.lightDecorCost=free?(b.lightDecorCost??0):cost;
+ b.lightDecorGroup=rig;
+ return true;
+}
+function detachLightDecorFromRoad(b){
+ if(!b)return 0;
+ if(b.lightDecorGroup&&b.lightDecorGroup.parent)b.lightDecorGroup.parent.remove(b.lightDecorGroup);
+ const refund=b.lightDecorCost||0;
+ b.hasLightDecor=false;
+ b.lightDecorId=null;
+ b.lightDecorRot=0;
+ b.lightDecorCost=0;
+ b.lightDecorGroup=null;
+ return refund;
+}
 function resolveAutoRoad(c,r){
  const hasRoad=(nc,nr)=>isRoadBuilding(state.buildings.get(key(nc,nr)));
  const n=hasRoad(c,r-1),s=r===CHUNK_SIZE-1||hasRoad(c,r+1),e=hasRoad(c+1,r),w=hasRoad(c-1,r);
@@ -401,15 +615,223 @@ function resolveAutoRoad(c,r){
  if(e||w)return{part:'Road_Straight',rot:Math.PI/2};
  return{part:'Road_Straight',rot:0};
 }
-function makeBuilding(type,x,z,variant='small',onPartReady){const g=new THREE.Group();g.position.set(x,0,z);const w=.82,d=.78;
+function isSeaWallId(id){return id==='seawall'||id==='model:sea-wall'}
+function isWetlandId(id){return id==='wetland'||id==='model:wetland-basin'}
+function isDrainId(id){return id==='drain'||id==='model:storm-drain'}
+function isPipeId(id){return id==='pipe'}
+function isRoundaboutId(id){return id==='roundabout'||id==='model:town-roundabout-island'}
+function isConnectableId(id){return isSeaWallId(id)||isWetlandId(id)||isDrainId(id)||isPipeId(id)||isRoundaboutId(id)}
+function neighborMask(c,r,pred){
+ const n=pred(state.buildings.get(key(c,r-1)),c,r-1),s=pred(state.buildings.get(key(c,r+1)),c,r+1),e=pred(state.buildings.get(key(c+1,r)),c+1,r),w=pred(state.buildings.get(key(c-1,r)),c-1,r);
+ return{n,s,e,w,count:(n?1:0)+(s?1:0)+(e?1:0)+(w?1:0)};
+}
+function isPipeNeighbor(nb){return Boolean(nb&&(isPipeId(nb.id)||nb.id==='water'||nb.id==='model:water-tank'||isDrainId(nb.id)||nb.id==='pump'||nb.id==='model:pump-station'||isRoadBuilding(nb)))}
+function isWetlandNeighbor(nb){return Boolean(nb&&(isWetlandId(nb.id)||nb.id==='park'||nb.id==='model:outdoor-fitness-park'))}
+function isDrainNeighbor(nb){return Boolean(nb&&(isDrainId(nb.id)||isPipeId(nb.id)||nb.id==='pump'||nb.id==='model:pump-station'||isRoadBuilding(nb)))}
+let swMats=null;
+function getSeaWallMats(){
+ if(swMats)return swMats;
+ swMats={
+  footing:mat('#7b8689',.86,.06),
+  wall:mat('#bec7c9',.78,.08),
+  cap:mat('#dde5e7',.65,.05),
+  joint:mat('#95a1a4',.80,.06),
+  rock:mat('#646b66',.94,.02),
+  beacon:new THREE.MeshStandardMaterial({color:'#ff8e39',emissive:'#ff6a1a',emissiveIntensity:.45,roughness:.35})
+ };
+ return swMats;
+}
+function addSeaWallArmorStone(g,x,y,z,scale=1){
+ const sm=getSeaWallMats();
+ const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.11*scale,0),sm.rock);
+ rock.position.set(x,y+.07*scale,z);
+ rock.rotation.set(x*2.1,z*3.4,.4);
+ rock.scale.set(1.15,.85,1.05);
+ rock.castShadow=rock.receiveShadow=true;
+ g.add(rock);
+}
+function addSeaWallArm(g,dx,dz,armLen=.59){
+ const sm=getSeaWallMats();
+ const horiz=Math.abs(dx)>0;
+ const sx=horiz?armLen:.72,sz=horiz?.72:armLen;
+ const wx=horiz?armLen:.46,wz=horiz?.46:armLen;
+ const cx=horiz?armLen:.30,cz=horiz?.30:armLen;
+ const ox=dx*TILE*.28,oz=dz*TILE*.28;
+ addBox(g,ox,0,oz,sx,.16,sz,sm.footing);
+ addBox(g,ox,.16,oz,wx,.24,wz,sm.wall);
+ addBox(g,ox,.40,oz,cx,.075,cz,sm.cap);
+ if(horiz){
+  addSeaWallArmorStone(g,ox-.14,0,.28,.95);
+  addSeaWallArmorStone(g,ox+.12,0,-.28,.9);
+ }else{
+  addSeaWallArmorStone(g,.28,0,oz-.14,.95);
+  addSeaWallArmorStone(g,-.28,0,oz+.12,.9);
+ }
+}
+function addSeaWallSeamJoint(g,zPos){
+ const sm=getSeaWallMats();
+ addBox(g,0,0,zPos,.70,.16,.11,sm.joint);
+ addBox(g,0,.15,zPos,.48,.27,.09,sm.wall);
+ addBox(g,0,.40,zPos,.34,.085,.12,sm.cap);
+}
+function addSeaWallEndCap(g,zPos){
+ const sm=getSeaWallMats();
+ addBox(g,0,0,zPos,.72,.17,.14,sm.footing);
+ addBox(g,0,.16,zPos,.46,.24,.12,sm.wall);
+ addBox(g,0,.39,zPos,.35,.08,.14,sm.cap);
+ addSeaWallArmorStone(g,.24,0,zPos,.9);
+ addSeaWallArmorStone(g,-.24,0,zPos,.85);
+}
+function resolveAutoSeaWall(c,r,manualRot=0){
+ const m=neighborMask(c,r,nb=>Boolean(nb&&isSeaWallId(nb.id)));
+ if(m.count===0)return{mode:'single',rot:manualRot,...m};
+ if((m.n||m.s)&&!m.e&&!m.w)return{mode:'straight',rot:0,...m};
+ if((m.e||m.w)&&!m.n&&!m.s)return{mode:'straight',rot:Math.PI/2,...m};
+ return{mode:'junction',rot:0,...m};
+}
+function resolveConnectedYaw(id,c,r,fallbackRot=0){
+ if(c===null||r===null)return fallbackRot;
+ if(isSeaWallId(id))return resolveAutoSeaWall(c,r,fallbackRot).rot;
+ if(isPipeId(id)){
+  const m=neighborMask(c,r,isPipeNeighbor);
+  return m.count>0?0:fallbackRot;
+ }
+ if(isWetlandId(id)){
+  const m=neighborMask(c,r,isWetlandNeighbor);
+  return m.count>0?0:fallbackRot;
+ }
+ if(isDrainId(id)){
+  const m=neighborMask(c,r,isDrainNeighbor);
+  return m.count>0?0:fallbackRot;
+ }
+ if(isRoundaboutId(id)){
+  const m=neighborMask(c,r,nb=>isRoadBuilding(nb));
+  return m.count>0?0:fallbackRot;
+ }
+ return fallbackRot;
+}
+function buildConnectedSeaWall(g,c,r,manualRot=0,onPartReady){
+ const info=(c!==null&&r!==null)?resolveAutoSeaWall(c,r,manualRot):{mode:'single',rot:manualRot,n:false,s:false,e:false,w:false,count:0};
+ const sm=getSeaWallMats();
+ if(info.mode==='junction'){
+  addBox(g,0,0,0,.78,.17,.78,sm.footing);
+  addBox(g,0,.17,0,.50,.24,.50,sm.wall);
+  addBox(g,0,.40,0,.40,.085,.40,sm.cap);
+  addBox(g,0,.485,0,.09,.07,.09,sm.beacon,false);
+  if(info.n)addSeaWallArm(g,0,-1);
+  if(info.s){addSeaWallArm(g,0,1);addSeaWallSeamJoint(g,TILE*.5)}
+  if(info.e){addSeaWallArm(g,1,0);const jg=new THREE.Group();jg.rotation.y=Math.PI/2;addSeaWallSeamJoint(jg,TILE*.5);g.add(jg)}
+  if(info.w)addSeaWallArm(g,-1,0);
+  if(!info.n&&!info.w)addSeaWallArmorStone(g,-.32,0,-.32,1.15);
+  if(!info.n&&!info.e)addSeaWallArmorStone(g,.32,0,-.32,1.15);
+  if(!info.s&&!info.w)addSeaWallArmorStone(g,-.32,0,.32,1.15);
+  if(!info.s&&!info.e)addSeaWallArmorStone(g,.32,0,.32,1.15);
+  return info.rot;
+ }
+ addCatalogModel(g,STRUCTURE_MODELS.seawall,onPartReady);
+ if(info.mode==='straight'){
+  const negConn=Math.abs(info.rot)<.01?info.n:info.w;
+  const posConn=Math.abs(info.rot)<.01?info.s:info.e;
+  if(posConn)addSeaWallSeamJoint(g,TILE*.5);
+  else addSeaWallEndCap(g,TILE*.52);
+  if(!negConn)addSeaWallEndCap(g,-TILE*.52);
+ }else{
+  addSeaWallEndCap(g,TILE*.50);
+  addSeaWallEndCap(g,-TILE*.50);
+ }
+ return info.rot;
+}
+function buildConnectedPipe(g,c,r,manualRot=0){
+ const m=(c!==null&&r!==null)?neighborMask(c,r,isPipeNeighbor):{n:false,s:false,e:false,w:false,count:0};
+ const pipeMat=mat('#24bdd6',.32,.58),flangeMat=mat('#1f3b4d',.42,.68),bedMat=mat('#667680',.92,.04),valveMat=mat('#f59e0b',.35,.4);
+ const arm=(dx,dz)=>{
+  const horiz=Math.abs(dx)>0;
+  const len=TILE*.56;
+  addBox(g,dx*TILE*.28,0,dz*TILE*.28,horiz?len:.30,.045,horiz?.30:len,bedMat,false);
+  const seg=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,len,12),pipeMat);
+  seg.rotation.z=horiz?Math.PI/2:0;
+  seg.rotation.x=horiz?0:Math.PI/2;
+  seg.position.set(dx*TILE*.28,.15,dz*TILE*.28);
+  seg.castShadow=seg.receiveShadow=true;
+  g.add(seg);
+  for(const frac of [.22,.48]){
+   const fl=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.05,12),flangeMat);
+   fl.rotation.z=horiz?Math.PI/2:0;
+   fl.rotation.x=horiz?0:Math.PI/2;
+   fl.position.set(dx*TILE*frac,.15,dz*TILE*frac);
+   fl.castShadow=true;
+   g.add(fl);
+  }
+ };
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(.165,.185,.25,12),flangeMat);
+ hub.position.y=.13;hub.castShadow=hub.receiveShadow=true;g.add(hub);
+ const cap=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.06,12),pipeMat);
+ cap.position.y=.27;g.add(cap);
+ const wheel=new THREE.Mesh(new THREE.TorusGeometry(.095,.02,6,14),valveMat);
+ wheel.rotation.x=Math.PI/2;wheel.position.y=.315;g.add(wheel);
+ if(m.count===0){arm(0,-1);arm(0,1);return manualRot}
+ if(m.n)arm(0,-1);
+ if(m.s)arm(0,1);
+ if(m.e)arm(1,0);
+ if(m.w)arm(-1,0);
+ return 0;
+}
+function addConnectedWetlandBridges(g,c,r){
+ if(c===null||r===null)return;
+ const m=neighborMask(c,r,isWetlandNeighbor);
+ if(!m.count)return;
+ const marshMat=mat('#4b7f50',.9),waterMat=mat('#2e7d96',.25,.1),reedMat=mat('#6ea354',.88);
+ const bridge=(dx,dz)=>{
+  const horiz=Math.abs(dx)>0;
+  const ox=dx*TILE*.47,oz=dz*TILE*.47;
+  addBox(g,ox,.01,oz,horiz?.28:.84,.05,horiz?.84:.28,marshMat,false);
+  addBox(g,ox,.02,oz,horiz?.30:.44,.055,horiz?.44:.30,waterMat,false);
+  addBox(g,ox+(horiz?0:.26),.06,oz+(horiz?.26:0),.06,.16,.06,reedMat,false);
+  addBox(g,ox-(horiz?0:.26),.06,oz-(horiz?.26:0),.06,.14,.06,reedMat,false);
+ };
+ if(m.n)bridge(0,-1);if(m.s)bridge(0,1);if(m.e)bridge(1,0);if(m.w)bridge(-1,0);
+}
+function addConnectedDrainBridges(g,c,r){
+ if(c===null||r===null)return;
+ const m=neighborMask(c,r,isDrainNeighbor);
+ if(!m.count)return;
+ const curbMat=mat('#5d6c73',.85,.08),grateMat=mat('#132c38',.5,.3),flowMat=mat('#38bdf8',.3,.2);
+ const bridge=(dx,dz)=>{
+  const horiz=Math.abs(dx)>0;
+  const ox=dx*TILE*.47,oz=dz*TILE*.47;
+  addBox(g,ox,0,oz,horiz?.26:.42,.08,horiz?.42:.26,curbMat,false);
+  addBox(g,ox,.02,oz,horiz?.28:.24,.07,horiz?.24:.28,grateMat,false);
+  addBox(g,ox,.07,oz,horiz?.28:.12,.03,horiz?.12:.28,flowMat,false);
+ };
+ if(m.n)bridge(0,-1);if(m.s)bridge(0,1);if(m.e)bridge(1,0);if(m.w)bridge(-1,0);
+}
+function addConnectedRoundaboutBridges(g,c,r){
+ if(c===null||r===null)return;
+ const m=neighborMask(c,r,nb=>isRoadBuilding(nb));
+ if(!m.count)return;
+ const bridge=(dx,dz)=>{
+  const horiz=Math.abs(dx)>0;
+  const ox=dx*TILE*.49,oz=dz*TILE*.49;
+  addBox(g,ox,0,oz,horiz?.14:TILE*.62,.028,horiz?TILE*.62:.14,M.road,false);
+  addBox(g,ox+(horiz?0:.34),0,oz+(horiz?.34:0),horiz?.14:.08,.042,horiz?.08:.14,M.concrete,false);
+  addBox(g,ox-(horiz?0:.34),0,oz-(horiz?.34:0),horiz?.14:.08,.042,horiz?.08:.14,M.concrete,false);
+ };
+ if(m.n)bridge(0,-1);if(m.s)bridge(0,1);if(m.e)bridge(1,0);if(m.w)bridge(-1,0);
+}
+function makeBuilding(type,x,z,variant='small',onPartReady,coords=null){const g=new THREE.Group();g.position.set(x,0,z);const w=.82,d=.78;
+ const cc=coords?.c??null,cr=coords?.r??null,cRot=coords?.rot??0;
  if(type==='signal'){g.add(makeTrafficSignalMesh());return g}
- if(type==='roundabout'){addBox(g,0,0,0,TILE,.028,TILE,M.road,false);addCatalogModel(g,STRUCTURE_MODELS.roundabout);return g}
+ if(isSeaWallId(type)){buildConnectedSeaWall(g,cc,cr,cRot,onPartReady);return g}
+ if(isPipeId(type)){buildConnectedPipe(g,cc,cr,cRot);return g}
+ if(isRoundaboutId(type)){addBox(g,0,0,0,TILE,.028,TILE,M.road,false);addConnectedRoundaboutBridges(g,cc,cr);addCatalogModel(g,STRUCTURE_MODELS.roundabout,onPartReady);return g}
+ if(isWetlandId(type)){addConnectedWetlandBridges(g,cc,cr);addCatalogModel(g,STRUCTURE_MODELS.wetland,onPartReady);return g}
+ if(isDrainId(type)){addConnectedDrainBridges(g,cc,cr);addCatalogModel(g,STRUCTURE_MODELS.drain,onPartReady);return g}
  if(type.startsWith('model:')){
   const item=modelCache.catalog?.find(entry=>entry.toolId===type);
   if(item?.roadPart){addRoadPart(g,item.roadPart,onPartReady);return g}
   const partMeta=ROAD_KIT_PARTS.find(entry=>`model:${entry.id}`===type);
   if(partMeta){addRoadPart(g,partMeta.part,onPartReady);return g}
-  if(item)addCatalogModel(g,item.path);
+  if(item)addCatalogModel(g,item.path,onPartReady);
   return g;
  }
  if(type==='road'){
@@ -418,8 +840,22 @@ function makeBuilding(type,x,z,variant='small',onPartReady){const g=new THREE.Gr
   addRoadPart(g,partName,onPartReady);
   return g;
  }
- if(type==='home'&&HOUSE_MODELS[variant]){addCatalogModel(g,HOUSE_MODELS[variant]);return g}
- if(STRUCTURE_MODELS[type]){addCatalogModel(g,STRUCTURE_MODELS[type]);return g}
+ if(type==='home'&&HOUSE_MODELS[variant]){g.add(makeNightGlowPool(.9,'#ffd482'));addCatalogModel(g,HOUSE_MODELS[variant],onPartReady);return g}
+ if(isLightDecorId(type)){
+  const isCyan=type==='lightarch'||type==='model:light-arch'||type==='floodlight'||type==='model:floodlight-tower';
+  g.add(makeNightGlowPool(isCyan?1.35:1.05,isCyan?'#7ceeff':'#ffd68a'));
+  const path=STRUCTURE_MODELS[type]||modelCache.catalog?.find(e=>e.toolId===type)?.path;
+  if(path)addCatalogModel(g,path,onPartReady);
+  return g;
+ }
+ if(STRUCTURE_MODELS[type]){
+  const isTech=type==='intel'||type==='power'||type==='quake';
+  if(type!=='wetland'&&type!=='park'&&type!=='drain'&&type!=='seawall'){
+   g.add(makeNightGlowPool(.95,isTech?'#74e8ff':'#ffd68a'));
+  }
+  addCatalogModel(g,STRUCTURE_MODELS[type],onPartReady);
+  return g;
+ }
  if(type==='hospital'){if(hospitalModel)g.add(hospitalModel.clone(true));else{addBox(g,0,0,0,w,1.25,d,M.white);addBox(g,0,.3,d/2+.02,.28,.1,.045,M.red,false);addBox(g,0,.2,d/2+.025,.09,.3,.045,M.red,false)}}
  else if(type==='hotel'){
   addBox(g,0,0,0,.84,.28,.82,mat('#dfe8e4'));
@@ -767,12 +1203,13 @@ function resolveTrafficCrash(crashId,addSignal=false){
  const road=state.buildings.get(crash.key);
  if(addSignal&&road&&isDrivableRoad(road)&&road.id!=='roundabout'&&!road.hasSignal){
   const totalCost=towCost+350;
-  if(state.money<totalCost){playSfx('error');toast(`Need ₹${totalCost} to clear crash & install signal`);return false}
+  if(state.money<totalCost){flashInsufficientFunds(totalCost,'crash clear & signal');return false}
   state.money-=towCost;
+  if(towCost>0){const rp=worldPos(road.c,road.r);spawnSpendFeedback(towCost,rp.x,terrainHeight(rp.x,rp.z),rp.z)}
   placeBuilding('signal',road.c,road.r,false);
  }else{
-  if(state.money<towCost){playSfx('error');toast(`Need ₹${towCost} for tow dispatch`);return false}
-  if(towCost>0)state.money-=towCost;
+  if(state.money<towCost){flashInsufficientFunds(towCost,'tow dispatch');return false}
+  if(towCost>0){state.money-=towCost;const rp=road?worldPos(road.c,road.r):{x:0,z:0};spawnSpendFeedback(towCost,rp.x,terrainHeight(rp.x,rp.z),rp.z)}
  }
  if(crash.marker)crashGroup?.remove(crash.marker);
  for(const w of crash.wrecks)trafficGroup?.remove(w);
@@ -1484,26 +1921,58 @@ function scatterTileRocks(c,r){
  if(Math.abs(p.z-ROAD_Z)<=ROAD_WIDTH*.5+.7)return;
  let seed=(c*73856093^r*19349663)>>>0;
  const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
- if(random()>.42)return;
+ if(random()>.46)return;
  const group=new THREE.Group();
- const rockGeometry=new THREE.IcosahedronGeometry(.22,0);
- const rockMaterials=['#8b8373','#77766c','#988d79'].map(color=>mat(color,.96));
- const count=random()>.72?2:1;
- for(let i=0;i<count;i++){
-  const scaleX=.32+random()*.72,scaleY=.24+random()*.55,scaleZ=.32+random()*.72;
-  const rx=p.x+(random()-.5)*(TILE*.72),rz=p.z+(random()-.5)*(TILE*.72);
-  const rock=new THREE.Mesh(rockGeometry,rockMaterials[Math.floor(random()*rockMaterials.length)]);
-  rock.scale.set(scaleX,scaleY,scaleZ);
-  rock.position.set(rx,terrainHeight(rx,rz)+.14*scaleY,rz);
-  rock.rotation.set(random()*.5,random()*Math.PI,random()*.5);
-  rock.castShadow=true;rock.receiveShadow=true;
-  group.add(rock);
+ const stoneMats=['#7c7d76','#8f8470','#6d716b'].map(col=>mat(col,.95));
+ const brickMats=['#9b725b','#8a6653','#a68368'].map(col=>mat(col,.94));
+ const cobbleMat=mat('#6d7068',.96);
+ const roll=random(),baseY=terrainHeight(p.x,p.z);
+ if(roll<.34){
+  // Low crumbled old-city wall & weathered rubble stones
+  const wLen=.46+random()*.32,wH=.14+random()*.16,rot=(Math.floor(random()*4)*Math.PI)/2+(random()-.5)*.22;
+  const wall=new THREE.Mesh(new THREE.BoxGeometry(wLen,wH,.11),brickMats[Math.floor(random()*brickMats.length)]);
+  wall.position.set(p.x,baseY+wH*.5-.02,p.z);
+  wall.rotation.y=rot;
+  wall.castShadow=true;wall.receiveShadow=true;
+  group.add(wall);
+  if(random()<.65){
+   const wing=new THREE.Mesh(new THREE.BoxGeometry(.11,wH*.7,.3+random()*.18),stoneMats[Math.floor(random()*stoneMats.length)]);
+   wing.position.set(p.x+Math.cos(rot)*wLen*.42,baseY+wH*.35-.02,p.z-Math.sin(rot)*wLen*.42);
+   wing.rotation.y=rot;
+   wing.castShadow=true;wing.receiveShadow=true;
+   group.add(wing);
   }
-  if(random()<.36&&c%2===0){
-   const bx=p.x+(random()-.5)*(TILE*.55),bz=p.z+(random()-.5)*(TILE*.55),by=terrainHeight(bx,bz);
-   const shrub=new THREE.Mesh(new THREE.IcosahedronGeometry(.13+random()*.08,0),random()>.5?M.green:M.grass);
-   shrub.position.set(bx,by+.09,bz);shrub.scale.set(1.2,.8,1.1);shrub.castShadow=true;group.add(shrub);
+ }else if(roll<.66){
+  // Sunken cracked cobble courtyard slab + low broken stone curb
+  const slab=new THREE.Mesh(new THREE.BoxGeometry(.58+random()*.24,.045,.52+random()*.22),cobbleMat);
+  slab.position.set(p.x,baseY+.015,p.z);
+  slab.rotation.y=(random()-.5)*.35;
+  slab.receiveShadow=true;
+  group.add(slab);
+  if(random()<.55){
+   const post=new THREE.Mesh(new THREE.CylinderGeometry(.06,.075,.22+random()*.16,6),stoneMats[0]);
+   post.position.set(p.x+(random()-.5)*.28,baseY+.12,p.z+(random()-.5)*.28);
+   post.castShadow=true;
+   group.add(post);
   }
+ }else{
+  // Old stone column stump + mossy overgrowth shrub
+  const col=new THREE.Mesh(new THREE.BoxGeometry(.16,.24+random()*.18,.16),brickMats[Math.floor(random()*brickMats.length)]);
+  col.position.set(p.x,baseY+.12,p.z);
+  col.rotation.set((random()-.5)*.14,random()*Math.PI,(random()-.5)*.14);
+  col.castShadow=true;col.receiveShadow=true;
+  group.add(col);
+  const rubble=new THREE.Mesh(new THREE.IcosahedronGeometry(.14,0),stoneMats[1]);
+  rubble.scale.set(1.2,.45,.9);
+  rubble.position.set(p.x+.16,baseY+.04,p.z+.12);
+  rubble.castShadow=true;
+  group.add(rubble);
+ }
+ if(random()<.45){
+  const bx=p.x+(random()-.5)*(TILE*.55),bz=p.z+(random()-.5)*(TILE*.55),by=terrainHeight(bx,bz);
+  const shrub=new THREE.Mesh(new THREE.IcosahedronGeometry(.12+random()*.08,0),random()>.45?M.green:M.grass);
+  shrub.position.set(bx,by+.08,bz);shrub.scale.set(1.2,.75,1.1);shrub.castShadow=true;group.add(shrub);
+ }
  groundGroup.add(group);
  rockByTile.set(k,group);
 }
@@ -1511,13 +1980,147 @@ function clearTileRocks(c,r){
  const k=key(c,r),group=rockByTile.get(k);
  if(group){groundGroup.remove(group);rockByTile.delete(k)}
 }
+const vaporCoinFX=[];
+let vaporCoinGeos=null;
+function getVaporCoinGeos(){
+ if(vaporCoinGeos)return vaporCoinGeos;
+ const coinDisc=new THREE.CylinderGeometry(.3,.3,.075,18);
+ coinDisc.rotateX(Math.PI/2);
+ const coinRim=new THREE.TorusGeometry(.3,.042,8,20);
+ const wisp=new THREE.SphereGeometry(.082,7,6);
+ vaporCoinGeos={coinDisc,coinRim,wisp};
+ return vaporCoinGeos;
+}
+function chunkWorldCenter(chunkId){
+ const [cx,cz]=String(chunkId).split(',').map(Number);
+ const tc=cx*CHUNK_SIZE+(CHUNK_SIZE-1)*.5,tr=cz*CHUNK_SIZE+(CHUNK_SIZE-1)*.5;
+ const p=worldPos(tc,tr);
+ return{x:p.x,y:terrainHeight(p.x,p.z),z:p.z};
+}
+function flashInsufficientFunds(neededCost,itemLabel=''){
+ playSfx('error');
+ const moneyEl=$('#money'),moneyBox=moneyEl?.parentElement;
+ [moneyEl,moneyBox].forEach(el=>{
+  if(!el)return;
+  el.classList.remove('money-flash-bad');
+  void el.offsetWidth;
+  el.classList.add('money-flash-bad');
+  clearTimeout(el._badFlashTimer);
+  el._badFlashTimer=setTimeout(()=>el.classList.remove('money-flash-bad'),620);
+ });
+ const needTxt=neededCost?` · need ₹${Number(neededCost).toLocaleString('en-IN')}`:'';
+ const msg=itemLabel?`Not enough funds for ${itemLabel}${needTxt}`:`Not enough funds${needTxt}`;
+ toast(msg,2800,true);
+}
+function spawnHudSpendCallout(amount){
+ const moneyEl=$('#money');
+ if(!moneyEl||amount<=0)return;
+ const rect=moneyEl.getBoundingClientRect();
+ if(!rect.width)return;
+ const tag=document.createElement('div');
+ tag.className='hud-spend-callout';
+ tag.textContent=`-₹${Math.round(amount).toLocaleString('en-IN')}`;
+ tag.style.left=`${Math.round(rect.left+rect.width*.5)}px`;
+ tag.style.top=`${Math.round(rect.bottom+4)}px`;
+ document.body.append(tag);
+ setTimeout(()=>tag.remove(),780);
+}
+function spawnWorldSpendCallout(amount,wx,wy,wz){
+ const worldEl=$('#world');
+ if(!worldEl||!camera||amount<=0)return;
+ const v=new THREE.Vector3(wx,wy,wz).project(camera);
+ if(v.z<-1||v.z>1)return;
+ const px=(v.x*.5+.5)*worldEl.clientWidth,py=(-v.y*.5+.5)*worldEl.clientHeight;
+ if(px<0||py<0||px>worldEl.clientWidth||py>worldEl.clientHeight)return;
+ const tag=document.createElement('div');
+ tag.className='spend-callout';
+ tag.textContent=`-₹${Math.round(amount).toLocaleString('en-IN')}`;
+ tag.style.left=`${Math.round(px)}px`;
+ tag.style.top=`${Math.round(py)}px`;
+ worldEl.append(tag);
+ setTimeout(()=>tag.remove(),780);
+}
+function spawnVaporCoins3D(amount,wx,wy,wz){
+ if(!vaporCoinGroup||amount<=0)return;
+ const geos=getVaporCoinGeos();
+ const root=new THREE.Group();
+ root.position.set(wx,wy+.85,wz);
+ vaporCoinGroup.add(root);
+ const coinCount=amount>=4000?4:amount>=1000?3:amount>=300?2:1;
+ const coins=[];
+ const wisps=[];
+ const disposables=[];
+ for(let i=0;i<coinCount;i++){
+  const token=new THREE.Group();
+  const angle=(i/coinCount)*Math.PI*2;
+  const spread=coinCount>1?.34:0;
+  token.position.set(Math.cos(angle)*spread,i*.18,Math.sin(angle)*spread);
+  const discMat=new THREE.MeshStandardMaterial({color:'#ffd24d',emissive:'#f59e0b',emissiveIntensity:1.1,roughness:.25,metalness:.65,transparent:true,opacity:1});
+  const rimMat=new THREE.MeshBasicMaterial({color:i%2===0?'#22d3ee':'#fde047',transparent:true,opacity:.95});
+  disposables.push(discMat,rimMat);
+  token.add(new THREE.Mesh(geos.coinDisc,discMat),new THREE.Mesh(geos.coinRim,rimMat));
+  token.rotation.y=i*1.1;
+  root.add(token);
+  coins.push({token,discMat,rimMat,baseX:token.position.x,baseY:token.position.y,baseZ:token.position.z,spinDir:i%2===0?1:-1,phase:i*.8});
+ }
+ const wispCount=6+coinCount*2;
+ for(let i=0;i<wispCount;i++){
+  const isCyan=i%2===0;
+  const wMat=new THREE.MeshBasicMaterial({color:isCyan?'#22d3ee':'#ffe066',transparent:true,opacity:.92,depthWrite:false});
+  disposables.push(wMat);
+  const mesh=new THREE.Mesh(geos.wisp,wMat);
+  const theta=(i/wispCount)*Math.PI*2+Math.random()*.4;
+  const speed=.65+Math.random()*.75;
+  root.add(mesh);
+  wisps.push({mesh,mat:wMat,vx:Math.cos(theta)*speed,vy:.9+Math.random()*1.1,vz:Math.sin(theta)*speed,swirl:(i%2===0?1:-1)*2.4});
+ }
+ vaporCoinFX.push({root,coins,wisps,disposables,start:performance.now(),last:performance.now(),duration:720});
+}
+function updateVaporCoins(now){
+ if(!vaporCoinFX.length)return;
+ for(let i=vaporCoinFX.length-1;i>=0;i--){
+  const fx=vaporCoinFX[i];
+  const dt=Math.min(.05,(now-fx.last)*.001);
+  fx.last=now;
+  const p=Math.min(1,(now-fx.start)/fx.duration);
+  for(const c of fx.coins){
+   c.token.rotation.y+=dt*(16+p*12)*c.spinDir;
+   const swell=p<.32?1+p*1.15:Math.max(.18,1.37-(p-.32)*1.75);
+   c.token.scale.setScalar(swell);
+   c.token.position.set(c.baseX*(1+p*.4),c.baseY+p*1.15+Math.sin(p*10+c.phase)*.05,c.baseZ*(1+p*.4));
+   const alpha=p<.22?1:Math.max(0,1-(p-.22)/.78);
+   c.discMat.opacity=alpha;
+   c.rimMat.opacity=alpha*.95;
+  }
+  for(const w of fx.wisps){
+   const wp=Math.max(0,(p-.08)/.92);
+   w.mesh.position.set(w.vx*wp+Math.sin(wp*6)*0.12*w.swirl,w.vy*wp+.22,w.vz*wp+Math.cos(wp*6)*0.12*w.swirl);
+   const s=Math.max(.08,(1-wp)*1.15);
+   w.mesh.scale.setScalar(s);
+   w.mat.opacity=Math.max(0,(1-wp)*.92);
+  }
+  if(p>=1){
+   vaporCoinGroup?.remove(fx.root);
+   for(const mat of fx.disposables)mat.dispose();
+   vaporCoinFX.splice(i,1);
+  }
+ }
+}
+function spawnSpendFeedback(amount,wx=null,wy=0,wz=null){
+ if(!amount||amount<=0)return;
+ spawnHudSpendCallout(amount);
+ if(wx!==null&&wz!==null){
+  spawnWorldSpendCallout(amount,wx,wy+1.35,wz);
+  spawnVaporCoins3D(amount,wx,wy,wz);
+ }
+}
 function levelTile(c,r,free=false){
  if(!isFrontTile(c,r)){if(!free)playSfx('error');toast('Land behind the highway cannot be leveled.');return false}
  const chunkId=chunkOf(c,r);
  if(!state.unlocked.has(chunkId)){if(!free)playSfx('error');toast('Purchase this land chunk before leveling it.');return false}
  if(isTileLeveled(c,r))return false;
- if(!free&&state.money<LEVEL_TILE_COST){playSfx('error');toast(`Need ₹${LEVEL_TILE_COST} to level terrain.`);return false}
- if(!free){state.money-=LEVEL_TILE_COST;playSfx('level')}
+ if(!free&&state.money<LEVEL_TILE_COST){flashInsufficientFunds(LEVEL_TILE_COST,'terrain leveling');return false}
+ if(!free){state.money-=LEVEL_TILE_COST;const lp=worldPos(c,r);spawnSpendFeedback(LEVEL_TILE_COST,lp.x,terrainHeight(lp.x,lp.z),lp.z);playSfx('level')}
  state.leveledTiles.add(key(c,r));
  clearTileRocks(c,r);
  rebuildTerrainMesh();
@@ -1531,8 +2134,9 @@ function levelChunk(chunkId){
  const uneven=countUnevenInChunk(cx,cz);
  if(uneven<=0){toast('This chunk is already completely level.');return false}
  const cost=chunkLevelCost(cx,cz);
- if(state.money<cost){playSfx('error');toast('Not enough city funds to level this chunk.');return false}
+ if(state.money<cost){flashInsufficientFunds(cost,'chunk leveling');return false}
  state.money-=cost;
+ const ctr=chunkWorldCenter(chunkId);spawnSpendFeedback(cost,ctr.x,ctr.y,ctr.z);
  const {cMin,cMax,rMin,rMax}=chunkTileBounds(cx,cz);
  for(let r=rMin;r<=rMax;r++)for(let c=cMin;c<=cMax;c++){
   state.leveledTiles.add(key(c,r));
@@ -1593,8 +2197,8 @@ function updateOceanWaves(now){
  }
 }
 function createWorld(){
- groundGroup=new THREE.Group();buildingGroup=new THREE.Group();waterGroup=new THREE.Group();peopleGroup=new THREE.Group();effectsGroup=new THREE.Group();trafficOverlayGroup=new THREE.Group();crashGroup=new THREE.Group();waterPuddleGroup=new THREE.Group();utilityOverlayGroup=new THREE.Group();weatherGroup=new THREE.Group();scene.add(groundGroup,waterGroup,waterPuddleGroup,buildingGroup,peopleGroup,effectsGroup,trafficOverlayGroup,crashGroup,utilityOverlayGroup,weatherGroup);
- rockGroups.clear();rockByTile.clear();chunkBorders.clear();lockOverlays.clear();cityPeople.length=0;cityCars.length=0;trafficCrashes.length=0;roadTraffic.clear();activeDisaster=null;rainSim=null;lastCrashAt=performance.now();
+ groundGroup=new THREE.Group();buildingGroup=new THREE.Group();waterGroup=new THREE.Group();peopleGroup=new THREE.Group();effectsGroup=new THREE.Group();vaporCoinGroup=new THREE.Group();trafficOverlayGroup=new THREE.Group();crashGroup=new THREE.Group();waterPuddleGroup=new THREE.Group();utilityOverlayGroup=new THREE.Group();weatherGroup=new THREE.Group();scene.add(groundGroup,waterGroup,waterPuddleGroup,buildingGroup,peopleGroup,effectsGroup,vaporCoinGroup,trafficOverlayGroup,crashGroup,utilityOverlayGroup,weatherGroup);
+ rockGroups.clear();rockByTile.clear();chunkBorders.clear();lockOverlays.clear();cityPeople.length=0;cityCars.length=0;trafficCrashes.length=0;roadTraffic.clear();vaporCoinFX.length=0;activeDisaster=null;rainSim=null;lastCrashAt=performance.now();
  const terrainSize=116;
  terrainGeometry=new THREE.PlaneGeometry(terrainSize,terrainSize,192,192);
  terrainGeometry.rotateX(-Math.PI/2);
@@ -1647,8 +2251,9 @@ function refreshRoadTile(c,r){
    b.resolvedPart=resolved.part;
    b.mesh.clear();
    b.mesh.rotation.y=resolved.rot;
-   addRoadPart(b.mesh,resolved.part,()=>{if(b.hasSignal)attachSignalToRoad(b,b.signalMode,true,b.signalCost)});
+   addRoadPart(b.mesh,resolved.part,()=>{if(b.hasSignal)attachSignalToRoad(b,b.signalMode,true,b.signalCost);if(b.hasLightDecor)attachLightDecorToRoad(b,b.lightDecorId,b.lightDecorRot,true,b.lightDecorCost)});
    if(b.hasSignal)attachSignalToRoad(b,b.signalMode,true,b.signalCost);
+   if(b.hasLightDecor)attachLightDecorToRoad(b,b.lightDecorId,b.lightDecorRot,true,b.lightDecorCost);
   }
  }
  if(b.r===CHUNK_SIZE-1)addHighwayJoinApron(b.mesh);
@@ -1656,6 +2261,14 @@ function refreshRoadTile(c,r){
 }
 function refreshAdjacentRoads(c,r){
  for(const [dc,dr] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]])refreshRoadTile(c+dc,r+dr);
+}
+function refreshConnectedTile(c,r){
+ const b=state.buildings.get(key(c,r));
+ if(!b||b.status!=='operational'||!isConnectableId(b.id))return;
+ rebuildBuildingMesh(b);
+}
+function refreshAdjacentConnected(c,r){
+ for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]])refreshConnectedTile(c+dc,r+dr);
 }
 function tintGhost(root,valid){
  root.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.material=o.material?.clone?.()||o.material;if(o.material){o.material.transparent=true;o.material.opacity=valid?.62:.28;o.material.depthWrite=false;if(o.material.color)o.material.color.set(valid?'#c7f36b':'#ff6d78')}}});
@@ -1770,8 +2383,9 @@ function moveBuildingTo(b,c,r){
  state.buildings.delete(oldKey);
  b.c=c;b.r=r;b.chunkId=chunkId;b.dist=districtAt(c,r);
  const p=worldPos(c,r);
+ b.manualRot=state.buildingRotation;
  b.mesh.position.set(p.x,terrainHeight(p.x,p.z),p.z);
- b.mesh.rotation.y=state.buildingRotation;
+ b.mesh.rotation.y=isConnectableId(b.id)?resolveConnectedYaw(b.id,c,r,b.manualRot):state.buildingRotation;
  b.mesh.visible=true;
  b.mesh.userData={...b.mesh.userData,c,r,chunkId};
  state.buildings.set(destKey,b);
@@ -1780,6 +2394,9 @@ function moveBuildingTo(b,c,r){
   refreshAdjacentRoads(oldC,oldR);
   refreshAdjacentRoads(c,r);
  }
+ if(isConnectableId(b.id))refreshConnectedTile(c,r);
+ refreshAdjacentConnected(oldC,oldR);
+ refreshAdjacentConnected(c,r);
  state.movingBuilding=null;
  clearPlacementGhost();
  updateModeUI();
@@ -1801,18 +2418,29 @@ function placeBuilding(id,c,r,free=false,variant=null,rotation=null,paidCostOver
   const existing=state.buildings.get(k);
   if(!existing||!isRoadBuilding(existing)||existing.id==='roundabout'){if(!free)playSfx('error');toast('Click an existing road or junction tile to install a Traffic Signal.');return false}
   if(existing.hasSignal){if(!free)playSfx('error');toast('This road already has a Traffic Signal.');return false}
-  if(!free&&state.money<cost){playSfx('error');toast('Not enough city funds.');return false}
-  if(!free)state.money-=cost;
+  if(!free&&state.money<cost){flashInsufficientFunds(cost,'Traffic Signal');return false}
+  if(!free){state.money-=cost;const sp=worldPos(c,r);spawnSpendFeedback(cost,sp.x,terrainHeight(sp.x,sp.z),sp.z)}
   attachSignalToRoad(existing,'auto',free,cost);
   if(!free)playSfx('place');
   updateUI();refreshCampaignGoals();return true;
  }
+ if(isLightDecorId(id)){
+  const existing=state.buildings.get(k);
+  if(existing&&isRoadBuilding(existing)){
+   if(existing.hasLightDecor){if(!free)playSfx('error');toast('This road already has lighting decoration.');return false}
+   if(!free&&state.money<cost){flashInsufficientFunds(cost,buildingDisplayName(id,resolvedVariant));return false}
+   if(!free){state.money-=cost;const lp=worldPos(c,r);spawnSpendFeedback(cost,lp.x,terrainHeight(lp.x,lp.z),lp.z)}
+   attachLightDecorToRoad(existing,id,rotation??state.buildingRotation,free,cost);
+   if(!free)playSfx('place');
+   updateUI();refreshCampaignGoals();return true;
+  }
+ }
  if(!state.unlocked.has(chunkId)){if(!free)playSfx('error');toast('This land chunk is locked. Purchase it before building.');return false}
  if(!isTileLeveled(c,r)){if(!free)playSfx('error');toast('Terrain is uneven here — use ⛰ LEVEL to flatten it before building.');return false}
  if(state.buildings.has(k)){if(!free)playSfx('error');toast('This tile is occupied.');return false}
- if(!free&&state.money<cost){playSfx('error');toast('Not enough city funds.');return false}
- if(!free)state.money-=cost;
+ if(!free&&state.money<cost){flashInsufficientFunds(cost,buildingDisplayName(id,resolvedVariant));return false}
  const p=worldPos(c,r);
+ if(!free){state.money-=cost;spawnSpendFeedback(cost,p.x,terrainHeight(p.x,p.z),p.z)}
  let renderVariant=resolvedVariant,rot=rotation??state.buildingRotation,resolvedPart=null;
  if(id==='road'&&resolvedVariant==='auto'){
   const auto=resolveAutoRoad(c,r);
@@ -1820,15 +2448,18 @@ function placeBuilding(id,c,r,free=false,variant=null,rotation=null,paidCostOver
   renderVariant=roadVariantForPart(auto.part);
   rot=auto.rot;
  }
- const mesh=makeBuilding(id,p.x,p.z,renderVariant);mesh.position.y=terrainHeight(p.x,p.z);mesh.rotation.y=rot;mesh.userData={id,c,r,chunkId,variant:resolvedVariant};buildingGroup.add(mesh);
+ const manualRot=rot;
+ if(isConnectableId(id))rot=resolveConnectedYaw(id,c,r,manualRot);
+ const mesh=makeBuilding(id,p.x,p.z,renderVariant,null,{c,r,rot:manualRot});mesh.position.y=terrainHeight(p.x,p.z);mesh.rotation.y=rot;mesh.userData={id,c,r,chunkId,variant:resolvedVariant};buildingGroup.add(mesh);
  const paidCost=paidCostOverride!==null?paidCostOverride:(free?0:cost);
- const entry={id,c,r,chunkId,dist:districtAt(c,r),variant:resolvedVariant,renderVariant,resolvedPart,paidCost,mesh,status:'operational',wear:0,waterDepth:0,floodDays:0,hasPower:false,hasWater:false,isDrained:false,hasSignal:false,signalMode:'auto',signalCost:0};
+ const entry={id,c,r,chunkId,dist:districtAt(c,r),variant:resolvedVariant,renderVariant,resolvedPart,manualRot,paidCost,mesh,status:'operational',wear:0,waterDepth:0,floodDays:0,hasPower:false,hasWater:false,isDrained:false,hasSignal:false,signalMode:'auto',signalCost:0,hasLightDecor:false,lightDecorId:null,lightDecorRot:0,lightDecorCost:0};
  state.buildings.set(k,entry);
  if(id==='intel'){
   state.intelHubAcquired=true;
   state.intelHubBuffs={openvinoCooldownMultiplier:.5,forecastAccuracyBonus:.25,freeEmergencyDrones:1};
  }
  if(isRoadBuilding(entry))refreshAdjacentRoads(c,r);
+ refreshAdjacentConnected(c,r);
  if(!free){
   playSfx('place',id==='intel'||id==='model:intel-office'?'intel':id==='market'||id==='model:city-market'?'market':'');
   if(id==='road'||id==='roundabout')notifyGameTutorial('place-road');
@@ -1845,11 +2476,12 @@ function removeBuilding(k,refund=false){
  if(state.movingBuilding===b)state.movingBuilding=null;
  const wasRoad=isRoadBuilding(b);
  const {c,r}=b;
- const refundAmount=refund?((b.paidCost??0)+(b.signalCost||0)):0;
+ const refundAmount=refund?((b.paidCost??0)+(b.signalCost||0)+(b.lightDecorCost||0)):0;
  if(refundAmount>0)state.money+=refundAmount;
  buildingGroup.remove(b.mesh);
  state.buildings.delete(k);
  if(wasRoad)refreshAdjacentRoads(c,r);
+ refreshAdjacentConnected(c,r);
  if(refund)playSfx('remove');
  updateUI();
  refreshCampaignGoals();
@@ -1901,9 +2533,10 @@ function updatePlacementGhost(t){
    renderVariant=roadVariantForPart(auto.part);
    rot=auto.rot;
   }
-  placementGhost=makeBuilding(b.id,p.x,p.z,renderVariant,(clone)=>tintGhost(clone,valid));
+  const ghostRot=isConnectableId(b.id)?resolveConnectedYaw(b.id,t.c,t.r,rot):rot;
+  placementGhost=makeBuilding(b.id,p.x,p.z,renderVariant,(clone)=>tintGhost(clone,valid),{c:t.c,r:t.r,rot});
   placementGhost.position.y=terrainHeight(p.x,p.z);
-  placementGhost.rotation.y=rot;
+  placementGhost.rotation.y=ghostRot;
   placementGhost.userData={mode:'move',tileKey:key(t.c,t.r),rotation:state.buildingRotation,valid};
   tintGhost(placementGhost,valid);
   buildingGroup.add(placementGhost);
@@ -1917,7 +2550,9 @@ function updatePlacementGhost(t){
  const cost=selectedCost(state.selected);
  const valid=state.selected==='signal'
   ?Boolean(existingTile&&isRoadBuilding(existingTile)&&existingTile.id!=='roundabout'&&!existingTile.hasSignal&&state.money>=cost)
-  :(leveled&&!occupied&&state.money>=cost);
+  :isLightDecorId(state.selected)
+   ?Boolean(leveled&&state.money>=cost&&(!occupied||(isRoadBuilding(existingTile)&&!existingTile.hasLightDecor)))
+   :(leveled&&!occupied&&state.money>=cost);
  if(placementGhost&&placementGhost.userData.mode==='add'&&placementGhost.userData.tileKey===key(t.c,t.r)&&placementGhost.userData.selected===state.selected&&placementGhost.userData.variant===variant&&placementGhost.userData.rotation===state.buildingRotation&&placementGhost.userData.valid===valid)return;
  clearPlacementGhost();
  const p=worldPos(t.c,t.r);
@@ -1927,8 +2562,16 @@ function updatePlacementGhost(t){
   renderVariant=roadVariantForPart(auto.part);
   rot=auto.rot;
  }
- placementGhost=makeBuilding(state.selected,p.x,p.z,renderVariant,(clone)=>tintGhost(clone,valid));
- placementGhost.position.y=terrainHeight(p.x,p.z);placementGhost.rotation.y=state.selected==='signal'?0:rot;placementGhost.userData={mode:'add',tileKey:key(t.c,t.r),selected:state.selected,variant,rotation:state.buildingRotation,valid};
+ if(isLightDecorId(state.selected)&&existingTile&&isRoadBuilding(existingTile)){
+  placementGhost=makeLightDecorGroup(state.selected,true);
+  placementGhost.position.set(p.x,terrainHeight(p.x,p.z),p.z);
+  placementGhost.rotation.y=rot;
+ }else{
+  const ghostRot=state.selected==='signal'?0:(isConnectableId(state.selected)?resolveConnectedYaw(state.selected,t.c,t.r,rot):rot);
+  placementGhost=makeBuilding(state.selected,p.x,p.z,renderVariant,(clone)=>tintGhost(clone,valid),{c:t.c,r:t.r,rot});
+  placementGhost.position.y=terrainHeight(p.x,p.z);placementGhost.rotation.y=ghostRot;
+ }
+ placementGhost.userData={mode:'add',tileKey:key(t.c,t.r),selected:state.selected,variant,rotation:state.buildingRotation,valid};
  tintGhost(placementGhost,valid);
  buildingGroup.add(placementGhost);
 }
@@ -2027,7 +2670,7 @@ function worldClick(e){
   state.selected='intel';
   if(state.buildings.has(key(t.c,t.r))){toast('This tile is occupied.');return}
   if(!isTileLeveled(t.c,t.r)){toast('Terrain is uneven here — level it before building.');return}
-  if(state.money<selectedCost('intel')){toast('Need ₹10,000 to build the Intel Office.');return}
+  if(state.money<selectedCost('intel')){flashInsufficientFunds(selectedCost('intel'),'Intel Office');return}
   startIntelHubPuzzle(t.c,t.r);
   return;
  }
@@ -2073,7 +2716,7 @@ function getBuildingCapacity(b){
  return{housing:0,hotel:0};
 }
 const HOME_VALUES={small:45,big:85,villa:120,apartments:165};
-const BUILDING_VALUES={intel:450,market:220,hotel:130,hospital:120,power:100,quake:100,school:95,fire:90,shelter:90,pump:85,water:80,roundabout:75,seawall:70,wetland:60,park:55,drain:45,waste:45,signal:35,road:25,pipe:15};
+const BUILDING_VALUES={intel:450,market:220,hotel:130,hospital:120,power:100,quake:100,school:95,fire:90,shelter:90,pump:85,water:80,roundabout:75,seawall:70,wetland:60,park:55,drain:45,waste:45,signal:35,floodlight:35,lightarch:30,road:25,lantern:20,lamp:15,pipe:15};
 function getBuildingCityValue(b){
  if(!b||b.status==='destroyed')return 0;
  let val=0;
@@ -2086,9 +2729,10 @@ function getBuildingCityValue(b){
   const label=(item?.name||item?.path||b.id).toLowerCase();
   if(label.includes('intel'))val=450;
   else if(label.includes('market')||label.includes('mall')||label.includes('plaza'))val=200;
-  else val=Math.max(30,Math.round((allTools[b.id]?.cost||300)*.14));
+  else val=Math.max(15,Math.round((allTools[b.id]?.cost||300)*.14));
  }else val=BUILDING_VALUES[b.id]||40;
  if(b.hasSignal)val+=BUILDING_VALUES.signal;
+ if(b.hasLightDecor&&b.lightDecorId)val+=(BUILDING_VALUES[b.lightDecorId]||15);
  return b.status==='damaged'?Math.round(val*.5):val;
 }
 const HOME_UTILITY={small:{power:6,water:5},big:{power:11,water:9},villa:{power:15,water:13},apartments:{power:24,water:20}};
@@ -2294,9 +2938,7 @@ function checkWinLoss(fromDisasterOrAdvance=false){
   return true;
  }
  if(campaignGoals().every(g=>g.done)){
-  state.campaignEnded=true;
-  playSfx('goal');
-  openModal('CITY RESILIENCE ACHIEVED','<p>All 8 city goals are complete! Your city stands strong.</p>',[{label:'CONTINUE SANDBOX',run:()=>{state.campaignEnded=false;return true}},{label:'START A NEW CITY',primary:true,run:()=>location.reload()}]);
+  triggerGoalCelebration();
   return true;
  }
  return false;
@@ -2626,16 +3268,18 @@ function makeRubbleMesh(c,r,type='quake'){
 }
 function rebuildBuildingMesh(b){
  if(!buildingGroup||!b)return;
- const p=worldPos(b.c,b.r),rot=b.mesh?.rotation?.y||0;
+ const p=worldPos(b.c,b.r),manualRot=b.manualRot??b.mesh?.rotation?.y??0;
+ const rot=isConnectableId(b.id)?resolveConnectedYaw(b.id,b.c,b.r,manualRot):manualRot;
  if(b.mesh)buildingGroup.remove(b.mesh);
  b.wear=0;
- const mesh=makeBuilding(b.id,p.x,p.z,b.renderVariant||b.variant||'small',()=>{if(b.hasSignal)attachSignalToRoad(b,b.signalMode,true,b.signalCost)});
+ const mesh=makeBuilding(b.id,p.x,p.z,b.renderVariant||b.variant||'small',()=>{if(b.hasSignal)attachSignalToRoad(b,b.signalMode,true,b.signalCost);if(b.hasLightDecor)attachLightDecorToRoad(b,b.lightDecorId,b.lightDecorRot,true,b.lightDecorCost)},{c:b.c,r:b.r,rot:manualRot});
  mesh.position.y=terrainHeight(p.x,p.z);
  mesh.rotation.y=rot;
  mesh.userData={id:b.id,c:b.c,r:b.r,chunkId:b.chunkId,variant:b.variant};
  buildingGroup.add(mesh);
  b.mesh=mesh;
  if(b.hasSignal)attachSignalToRoad(b,b.signalMode,true,b.signalCost);
+ if(b.hasLightDecor)attachLightDecorToRoad(b,b.lightDecorId,b.lightDecorRot,true,b.lightDecorCost);
 }
 function setBuildingStatus(b,status,type='quake'){
  b.status=status;
@@ -3176,7 +3820,7 @@ function updateAmbientSplashes(splashes,dt){
 }
 function buildTsunamiWave(){
  const g=new THREE.Group();
- const segX=18,segZ=48,wX=11,wZ=72;
+ const segX=22,segZ=60,wX=13,wZ=118;
  const geo=new THREE.PlaneGeometry(wX,wZ,segX,segZ);
  geo.rotateX(-Math.PI/2);
  const baseY=new Float32Array(geo.attributes.position.count);
@@ -3184,39 +3828,39 @@ function buildTsunamiWave(){
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),z=pos.getZ(i);
   let y=0;
-  if(x>=-1.2&&x<0.35){
-   const u=(x+1.2)/1.55;
-   y=Math.pow(u,1.45)*2.35;
-  }else if(x>=0.35){
-   const u=(x-0.35)/(wX*.5-0.35);
-   y=2.35*Math.exp(-u*2.1)+.48*(1-u*.35);
+  if(x>=-1.35&&x<0.2){
+   const u=(x+1.35)/1.55;
+   y=Math.pow(u,1.25)*2.75;
+  }else if(x>=0.2){
+   const u=(x-0.2)/(wX*.5-0.2);
+   y=2.75*Math.exp(-u*2.4)+.52;
   }
   baseY[i]=y;
-  pos.setY(i,y+Math.sin(z*.38)*.12);
+  pos.setY(i,y+Math.sin(z*.36)*.14);
  }
  geo.computeVertexNormals();
- const waveMat=new THREE.MeshStandardMaterial({color:'#1d7396',roughness:.16,metalness:.14,transparent:true,opacity:.88,side:THREE.DoubleSide,flatShading:true});
+ const waveMat=new THREE.MeshStandardMaterial({color:'#186585',roughness:.14,metalness:.16,transparent:true,opacity:.91,side:THREE.DoubleSide,flatShading:true});
  const mesh=new THREE.Mesh(geo,waveMat);
  g.add(mesh);
- const foamGeo=new THREE.IcosahedronGeometry(.38,1);
+ const foamGeo=new THREE.IcosahedronGeometry(.42,1);
  const foamPuffs=[];
- for(let i=0;i<36;i++){
-  const z=-wZ*.5+(i/35)*wZ;
+ for(let i=0;i<62;i++){
+  const z=-wZ*.5+(i/61)*wZ;
   const f=new THREE.Mesh(foamGeo,M.foam);
-  f.scale.set(1.2,.75,1.45);
-  f.position.set(.2+(Math.random()-.5)*.45,2.22+(Math.random()-.5)*.2,z);
+  f.scale.set(1.35,.85,1.55);
+  f.position.set(.05+(Math.random()-.5)*.45,2.55+(Math.random()-.5)*.22,z);
   g.add(f);
-  foamPuffs.push({mesh:f,baseZ:z,phase:i*.6});
+  foamPuffs.push({mesh:f,baseZ:z,phase:i*.55});
  }
- g.position.set(76,0,-12);
+ g.position.set(62,0,-12);
  return{group:g,geo,baseY,foamPuffs,mat:waveMat};
 }
 function buildFloodSheet(color='#2a667d'){
- const geo=new THREE.PlaneGeometry(84,84,28,28);
+ const geo=new THREE.PlaneGeometry(128,118,36,36);
  geo.rotateX(-Math.PI/2);
- const floodMat=new THREE.MeshStandardMaterial({color,roughness:.18,metalness:.14,transparent:true,opacity:.72,flatShading:true});
+ const floodMat=new THREE.MeshStandardMaterial({color,roughness:.18,metalness:.14,transparent:true,opacity:.74,flatShading:true});
  const mesh=new THREE.Mesh(geo,floodMat);
- mesh.position.set(0,-.35,-10);
+ mesh.position.set(126,-.35,-12);
  return{mesh,geo,mat:floodMat};
 }
 function finishActiveDisaster(){
@@ -3320,10 +3964,13 @@ function beginDisasterImpact(ad,now){
   ad.clouds=buildStormClouds();
   ad.rain=buildRainSystem();
   ad.flood=buildFloodSheet('#285e74');
+  ad.flood.mesh.position.x=0;
   effectsGroup.add(ad.clouds.group,ad.rain.lines,ad.flood.mesh);
  }else if(ad.type==='tsunami'){
   ad.wave=buildTsunamiWave();
   ad.flood=buildFloodSheet('#1e6e8f');
+  ad.waveX=62;
+  ad.flood.mesh.position.x=ad.waveX+64.6;
   effectsGroup.add(ad.wave.group,ad.flood.mesh);
  }
  const banner=$('#event-banner');
@@ -3418,17 +4065,10 @@ function updateActiveDisaster(now){
    for(const cp of cityPeople)if(cp.markedCasualty&&(cp.mode==='walk'||cp.mode==='panic')){cp.mode='falling';cp.timer=0}
   }
  }else if(ad.type==='tsunami'){
-  if(p<.72){
-   const wt=p/.72;
-   ad.waveX=76-wt*92;
-   ad.waveAmp=p<.16?(.35+(p/.16)*.65):p>.64?Math.max(.35,1-(p-.64)/.08):1;
-   ad.floodLevel=ad.waveX<=52?.54*ad.waveAmp:-.35;
-  }else{
-   const rt=(p-.72)/.28;
-   ad.waveX=-16+rt*72;
-   ad.waveAmp=Math.max(0,1-rt*1.35);
-   ad.floodLevel=.54*(1-rt)-rt*.35;
-  }
+  // Continuous one-way tsunami sweep from deep ocean (x=62) all the way past the far west end (x=-62)
+  ad.waveX=62-p*124;
+  ad.waveAmp=p<.12?(.42+(p/.12)*.63):p>.88?Math.max(.35,1-(p-.88)/.12):1.05;
+  ad.floodLevel=ad.waveX<=50?.52*Math.min(1,ad.waveAmp):-.35;
   if(ad.wave){
    ad.wave.group.position.x=ad.waveX;
    ad.wave.group.scale.y=Math.max(.08,ad.waveAmp);
@@ -3436,17 +4076,19 @@ function updateActiveDisaster(now){
    for(let i=0;i<wPos.count;i++){const z=wPos.getZ(i);wPos.setY(i,ad.wave.baseY[i]+Math.sin(z*.42+t*6)*.14)}
    wPos.needsUpdate=true;
    for(const f of ad.wave.foamPuffs){
-    f.mesh.position.y=2.15+Math.sin(t*8+f.phase)*.16;
-    f.mesh.position.x=.2+Math.cos(t*7+f.phase)*.22;
+    f.mesh.position.y=2.52+Math.sin(t*8+f.phase)*.18;
+    f.mesh.position.x=.05+Math.cos(t*7+f.phase)*.24;
    }
-   if(ad.waveAmp>.45&&Math.random()<dt*16){
-    spawnWaterSplash(ad.waveX-.4,Math.max(.05,terrainHeight(ad.waveX,(Math.random()-.5)*22)+.06),(Math.random()-.5)*24);
+   if(ad.waveAmp>.45&&Math.random()<dt*26){
+    const sz=-12+(Math.random()-.5)*66;
+    spawnWaterSplash(ad.waveX-.7,Math.max(.05,terrainHeight(ad.waveX,sz)+.08),sz);
    }
-   disasterShake.set(Math.sin(t*22)*.05*ad.waveAmp,Math.cos(t*18)*.03*ad.waveAmp,0);
+   disasterShake.set(Math.sin(t*22)*.055*ad.waveAmp,Math.cos(t*18)*.035*ad.waveAmp,0);
   }
   if(ad.flood){
    ad.flood.mesh.position.y=ad.floodLevel;
-   ad.flood.mesh.position.x=Math.max(0,ad.waveX+42);
+   // Anchor flood sheet's left edge right behind the crashing wave crest (never ahead of it!)
+   ad.flood.mesh.position.x=ad.waveX+64.6;
    const fPos=ad.flood.geo.attributes.position;
    for(let i=0;i<fPos.count;i++){const x=fPos.getX(i),z=fPos.getZ(i);fPos.setY(i,Math.sin(x*.4+t*4.5)*.05+Math.cos(z*.45+t*3.5)*.04)}
    fPos.needsUpdate=true;
@@ -3684,13 +4326,13 @@ function showChunkModal(chunkId){
  const statusDesc=!unlocked?'Purchase this land first. Once unlocked, uneven terrain must be leveled before construction.':uneven>0?`This parcel has ${uneven} uneven tiles. Use ⛰ LEVEL (₹${LEVEL_TILE_COST}/tile) or level the whole chunk before building.`:'Every tile in this chunk is leveled and ready for construction.';
  const body=`<p>A 12×12 land parcel containing 144 potential building tiles in front of the highway.</p><p>Distance from the starting chunk: <b>${ring}</b> rings</p><div class="disaster-result"><small>LAND STATUS</small><br><strong>${statusTitle}</strong><p>${statusDesc}</p></div>`;
  const actions=!unlocked
-  ?[{label:'CANCEL'},{label:'PURCHASE LAND',primary:true,run:()=>{if(state.money<price){playSfx('error');toast('Not enough city funds');return false}state.money-=price;state.unlocked.add(chunkId);updateLockedTiles();updateUI();playSfx('purchase');toast(`Land unlocked · level uneven terrain before building (−₹${price.toLocaleString('en-IN')})`);return true}}]
+  ?[{label:'CANCEL'},{label:'PURCHASE LAND',primary:true,run:()=>{if(state.money<price){flashInsufficientFunds(price,'land purchase');return false}state.money-=price;state.unlocked.add(chunkId);updateLockedTiles();updateUI();const ctr=chunkWorldCenter(chunkId);spawnSpendFeedback(price,ctr.x,ctr.y,ctr.z);playSfx('purchase');toast(`Land unlocked · level uneven terrain before building (−₹${price.toLocaleString('en-IN')})`);return true}}]
   :uneven>0
    ?[{label:'USE ⛰ LEVEL TOOL',run:()=>{setEditAction('level');return true}},{label:`⛰ LEVEL CHUNK · ₹ ${lvlCost.toLocaleString('en-IN')}`,primary:true,run:()=>levelChunk(chunkId)}]
    :[{label:'CLOSE',primary:true}];
  openModal(title,body,actions);
 }
-function showDistrictModal(id){const d=districtDefs[id];openModal(`${d.name.toUpperCase()} // LAND ACQUISITION`,`<p>Flood ${d.risk.rain}% · Earthquake ${d.risk.quake}% · Tsunami ${d.risk.tsunami}%</p><p>Purchase this district to expand housing, jobs, and disaster exposure. Development risk is permanent until mitigated with infrastructure.</p><div class="disaster-result"><small>LAND PURCHASE</small><br><strong>₹ ${d.cost.toLocaleString('en-IN')}</strong></div>`,[{label:'CANCEL'},{label:'PURCHASE DISTRICT',primary:true,run:()=>{if(state.money<d.cost){playSfx('error');toast('Not enough city funds');return false}state.money-=d.cost;state.unlocked.add(id);updateLockedTiles();updateUI();playSfx('purchase');toast(`${d.name} unlocked · −₹${d.cost.toLocaleString('en-IN')}`);return true}}])}
+function showDistrictModal(id){const d=districtDefs[id];openModal(`${d.name.toUpperCase()} // LAND ACQUISITION`,`<p>Flood ${d.risk.rain}% · Earthquake ${d.risk.quake}% · Tsunami ${d.risk.tsunami}%</p><p>Purchase this district to expand housing, jobs, and disaster exposure. Development risk is permanent until mitigated with infrastructure.</p><div class="disaster-result"><small>LAND PURCHASE</small><br><strong>₹ ${d.cost.toLocaleString('en-IN')}</strong></div>`,[{label:'CANCEL'},{label:'PURCHASE DISTRICT',primary:true,run:()=>{if(state.money<d.cost){flashInsufficientFunds(d.cost,d.name);return false}state.money-=d.cost;state.unlocked.add(id);updateLockedTiles();updateUI();spawnSpendFeedback(d.cost);playSfx('purchase');toast(`${d.name} unlocked · −₹${d.cost.toLocaleString('en-IN')}`);return true}}])}
 function updateLockedTiles(){
  for(const [chunkId,lock] of [...lockOverlays]){
   if(!state.unlocked.has(chunkId))continue;
@@ -3741,11 +4383,12 @@ function launchDrainagePipeGame(b){
    syncPuddleAndUtilityMeshes(performance.now());
    updateUI();
    toast(cleared>0?`💧 Pipe flow connected! Drained ${cleared} tile(s)${reduced>0?` & pumped down ${reduced} more`:''}.`:'💧 Drainage pipe flow connected cleanly!');
+   checkWinLoss();
   }
  });
 }
 function showBuildingModal(b){
- const house=b.id==='home'?houseTypes[b.variant||'small']:null,road=b.id==='road'?roadTypes[b.variant||'auto']:null,name=house?.name||road?.name||allTools[b.id]?.name||b.id.toUpperCase(),repairCost=Math.round((house?.cost||road?.cost||allTools[b.id]?.cost||500)*.35),refund=(b.paidCost??0)+(b.signalCost||0);
+ const house=b.id==='home'?houseTypes[b.variant||'small']:null,road=b.id==='road'?roadTypes[b.variant||'auto']:null,name=house?.name||road?.name||allTools[b.id]?.name||b.id.toUpperCase(),repairCost=Math.round((house?.cost||road?.cost||allTools[b.id]?.cost||500)*.35),refund=(b.paidCost??0)+(b.signalCost||0)+(b.lightDecorCost||0);
  const cap=getBuildingCapacity(b),val=getBuildingCityValue(b),isRoad=isDrivableRoad(b);
  const actions=[];
  if(state.mode==='edit'){
@@ -3759,7 +4402,10 @@ function showBuildingModal(b){
    actions.push({label:`✕ REMOVE SIGNAL${b.signalCost>0?` · +₹${b.signalCost}`:''}`,run:()=>{const r=detachSignalFromRoad(b);if(r>0)state.money+=r;playSfx('remove');updateUI();toast('Traffic Signal removed');return true}});
   }
  }
- if(b.status!=='operational')actions.push({label:`REPAIR · ₹ ${repairCost}`,primary:true,run:()=>{if(state.money<repairCost){playSfx('error');toast('Not enough city funds');return false}state.money-=repairCost;setBuildingStatus(b,'operational');updateUI();playSfx('repair');toast('Building repaired');return true}});
+ if(isRoad&&b.hasLightDecor){
+  actions.push({label:`✕ REMOVE LIGHT${b.lightDecorCost>0?` · +₹${b.lightDecorCost}`:''}`,run:()=>{const r=detachLightDecorFromRoad(b);if(r>0)state.money+=r;playSfx('remove');updateUI();toast('Road light removed');return true}});
+ }
+ if(b.status!=='operational')actions.push({label:`REPAIR · ₹ ${repairCost}`,primary:true,run:()=>{if(state.money<repairCost){flashInsufficientFunds(repairCost,'repair');return false}state.money-=repairCost;setBuildingStatus(b,'operational');updateUI();const rp=worldPos(b.c,b.r);spawnSpendFeedback(repairCost,rp.x,terrainHeight(rp.x,rp.z),rp.z);playSfx('repair');toast('Building repaired');return true}});
  if(isDrainageBuilding(b)&&b.status==='operational'){
   actions.push({label:'🔧 PIPE MINI-GAME',primary:true,run:()=>{launchDrainagePipeGame(b);return false}});
  }
@@ -3795,7 +4441,7 @@ function replaceModelIfGLB(b){if(b.id.startsWith('model:')){b.mesh.clear();const
 
 function closeModal(){clearHousePreviews();clearModelPreviews();$('#modal-root').innerHTML=''}
 function openModal(title,body,actions=[]){const root=$('#modal-root');clearHousePreviews();clearModelPreviews();root.innerHTML=`<div class="modal-backdrop"><div class="modal"><div class="modal-head"><h3>${title}</h3><button class="modal-close">×</button></div><div class="modal-body">${body}</div><div class="modal-actions"></div></div></div>`;root.querySelector('.modal-close').onclick=closeModal;root.querySelector('.modal-backdrop').onclick=e=>{if(e.target.classList.contains('modal-backdrop'))closeModal()};actions.forEach((a,i)=>{const button=document.createElement('button');button.textContent=a.label;if(a.primary)button.className='confirm';if(a.className)button.classList.add(a.className);button.onclick=()=>{const close=a.run?a.run():true;if(close!==false)closeModal()};root.querySelector('.modal-actions').append(button)})}
-function toast(msg,duration=2600){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),duration)}
+function toast(msg,duration=2600,isBad=false){const t=$('#toast');t.textContent=msg;t.classList.toggle('toast-bad',Boolean(isBad));t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>{t.classList.remove('show','toast-bad')},duration)}
 let housePreviewRenderers=[];
 let modelPreviewRenderers=[];
 let modelPreviewVersion=0;
@@ -3836,7 +4482,7 @@ function renderTools(){
  });
 }
 
-function addPopulationUI(){const left=$('.left-panel'),right=$('.right-panel');if(!$('#district-panel'))left.insertAdjacentHTML('beforeend','<div id="district-panel" class="district-panel"><div class="panel-head"><span>TERRAIN LEVELING</span></div></div>');if(!$('#forecast-panel'))right.insertAdjacentHTML('beforeend','<div id="forecast-panel" class="forecast-panel"></div>');if(!$('#population-panel'))right.insertAdjacentHTML('beforeend','<div id="population-panel" class="population-panel"></div>');if(!$('#campaign-goals'))right.insertAdjacentHTML('beforeend','<div id="campaign-goals" class="campaign-goals"></div>');if(!$('#trust-stat'))$('.top-stats').insertAdjacentHTML('beforeend','<div id="trust-stat"><small>PUBLIC TRUST</small><b id="trust">55%</b></div>')}
+function addPopulationUI(){const left=$('.left-panel'),right=$('.right-panel'),vitals=$('#city-vitals-panel');if(!$('#district-panel'))left.insertAdjacentHTML('beforeend','<div id="district-panel" class="district-panel"><div class="panel-head"><span>TERRAIN LEVELING</span></div></div>');if(!$('#forecast-panel')){if(vitals)vitals.insertAdjacentHTML('beforebegin','<div id="forecast-panel" class="forecast-panel"></div>');else right.insertAdjacentHTML('beforeend','<div id="forecast-panel" class="forecast-panel"></div>')}if(!$('#population-panel')){if(vitals)vitals.insertAdjacentHTML('beforebegin','<div id="population-panel" class="population-panel"></div>');else right.insertAdjacentHTML('beforeend','<div id="population-panel" class="population-panel"></div>')}if(!$('#campaign-goals'))right.insertAdjacentHTML('afterbegin','<div id="campaign-goals" class="campaign-goals"></div>');if(!$('#trust-stat'))$('.top-stats').insertAdjacentHTML('beforeend','<div id="trust-stat"><small>PUBLIC TRUST</small><b id="trust">55%</b></div>')}
 
 function renderDistricts(){
  const panel=$('#district-panel');if(!panel)return;
@@ -3897,11 +4543,179 @@ function updateUI(){
  if(typeof aiVisionEnabled!=='undefined'&&aiVisionEnabled)updateAiVisionOverlay(true);
 }
 
+let meteorEvent=null,celebrationState=null;
+function playFireworkSound(){
+ const ctx=ensureAudioEngine();
+ if(!ctx||audioState.muted)return;
+ playTone(420,1220,.26,'sine',.04,0);
+ playNoiseBurst('white','bandpass',2400,720,.22,.11,.95,.26);
+ playTone(115,44,.2,'sine',.1,.26);
+}
+function triggerGoalCelebration(){
+ if(celebrationState)return;
+ state.campaignEnded=true;
+ state.trust=100;
+ updateUI();
+ playSfx('goal');
+ const banner=$('#event-banner');
+ if(banner){banner.textContent=`🎆 ALL CITY GOALS COMPLETE · ${(state.city||'CITY').toUpperCase()} CELEBRATES!`;banner.classList.remove('hidden','evac');banner.classList.add('celebrate')}
+ celebrationState={start:performance.now(),lastFrame:performance.now(),lastRocketAt:0,modalShown:false,rockets:[],sparks:[],skyGlow:0};
+ toast(`🎆 Congratulations! ${state.city||'Your city'} achieved all goals!`,4800);
+}
+function spawnCelebrationRocket(){
+ if(!effectsGroup||!celebrationState)return;
+ const colors=['#ffd44d','#27d7f4','#ff5fa2','#4bf2a1','#ff8e42','#b388ff'];
+ const color=colors[Math.floor(Math.random()*colors.length)];
+ const bx=(Math.random()-.5)*14,bz=(Math.random()-.5)*10+1;
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),new THREE.MeshBasicMaterial({color:'#fff6cc'}));
+ mesh.position.set(bx,.35,bz);
+ effectsGroup.add(mesh);
+ celebrationState.rockets.push({mesh,vx:(Math.random()-.5)*1.4,vy:6.8+Math.random()*3.2,vz:(Math.random()-.5)*1.4,targetY:6.2+Math.random()*4.5,color});
+ playFireworkSound();
+}
+function burstFirework(x,y,z,color){
+ if(!effectsGroup||!celebrationState)return;
+ const flash=new THREE.Mesh(new THREE.SphereGeometry(.45,10,8),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.92}));
+ flash.position.set(x,y,z);
+ effectsGroup.add(flash);
+ celebrationState.sparks.push({mesh:flash,vx:0,vy:0,vz:0,life:.22,maxLife:.22,isFlash:true});
+ const count=26;
+ for(let i=0;i<count;i++){
+  const theta=Math.random()*Math.PI*2,phi=Math.acos(2*Math.random()-1),spd=2.8+Math.random()*3.4;
+  const spark=new THREE.Mesh(new THREE.SphereGeometry(.075,6,5),new THREE.MeshBasicMaterial({color,transparent:true,opacity:1}));
+  spark.position.set(x,y,z);
+  effectsGroup.add(spark);
+  celebrationState.sparks.push({mesh:spark,vx:Math.sin(phi)*Math.cos(theta)*spd,vy:Math.cos(phi)*spd+1.1,vz:Math.sin(phi)*Math.sin(theta)*spd,life:1.15+Math.random()*.45,maxLife:1.55});
+ }
+}
+function updateCelebration(now){
+ if(!celebrationState)return;
+ const dt=Math.min(.05,(now-(celebrationState.lastFrame||now))/1000);
+ celebrationState.lastFrame=now;
+ celebrationState.skyGlow=Math.min(1,celebrationState.skyGlow+dt*.9);
+ if(now-celebrationState.lastRocketAt>340&&celebrationState.rockets.length<7){
+  celebrationState.lastRocketAt=now;
+  spawnCelebrationRocket();
+ }
+ for(let i=celebrationState.rockets.length-1;i>=0;i--){
+  const r=celebrationState.rockets[i];
+  r.mesh.position.x+=r.vx*dt;r.mesh.position.y+=r.vy*dt;r.mesh.position.z+=r.vz*dt;
+  r.vy-=2.1*dt;
+  if(r.mesh.position.y>=r.targetY||r.vy<=1.2){
+   burstFirework(r.mesh.position.x,r.mesh.position.y,r.mesh.position.z,r.color);
+   effectsGroup?.remove(r.mesh);
+   celebrationState.rockets.splice(i,1);
+  }
+ }
+ for(let i=celebrationState.sparks.length-1;i>=0;i--){
+  const sp=celebrationState.sparks[i];
+  sp.life-=dt;
+  if(sp.isFlash){sp.mesh.scale.setScalar(1+(1-sp.life/sp.maxLife)*2.2)}
+  else{
+   sp.mesh.position.x+=sp.vx*dt;sp.mesh.position.y+=sp.vy*dt;sp.mesh.position.z+=sp.vz*dt;
+   sp.vy-=3.6*dt;
+  }
+  sp.mesh.material.opacity=Math.max(0,sp.life/sp.maxLife);
+  if(sp.life<=0){effectsGroup?.remove(sp.mesh);celebrationState.sparks.splice(i,1)}
+ }
+ if(!celebrationState.modalShown&&now-celebrationState.start>3800){
+  celebrationState.modalShown=true;
+  const s=getStats();
+  openModal('🎆 CITY CELEBRATION // ALL GOALS ACHIEVED!',`<div class="disaster-result" style="border-color:#ffd44d;background:#102b28"><small>MISSION COMPLETE · CITIZEN HAPPINESS 100%</small><br><strong style="color:#ffd44d">${(state.city||'YOUR CITY').toUpperCase()} THRIVES!</strong><p>City Value ${s.cityValue.toLocaleString('en-IN')} · Population ${state.population.toLocaleString('en-IN')} · Intel Offices ${s.intelCount}</p></div><p>Every goal was completed within the campaign timer! The city lights, crackers, and citizens are celebrating your leadership.</p>`,[{label:'CONTINUE SANDBOX',run:()=>{state.campaignEnded=false;$('#event-banner')?.classList.add('hidden');return true}},{label:'BACK TO MENU',primary:true,run:()=>location.reload()}]);
+ }
+}
+function triggerMeteorEnd(now){
+ if(meteorEvent)return;
+ state.campaignEnded=true;
+ clearPlacementGhost();
+ const banner=$('#event-banner');
+ if(banner){banner.textContent='☄️ TIME EXPIRED · MASSIVE METEOR INBOUND!';banner.classList.remove('hidden','celebrate');banner.classList.add('evac')}
+ playEvacuationAlarm();
+ playDisasterAudio('quake');
+ const group=new THREE.Group();
+ const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(2.45,1),new THREE.MeshStandardMaterial({color:'#3c2620',roughness:.88,emissive:'#b53512',emissiveIntensity:.75}));
+ const core=new THREE.Mesh(new THREE.SphereGeometry(2.15,14,10),new THREE.MeshBasicMaterial({color:'#ff7b29',transparent:true,opacity:.68}));
+ const aura=new THREE.Mesh(new THREE.SphereGeometry(2.95,14,10),new THREE.MeshBasicMaterial({color:'#ffbe55',transparent:true,opacity:.32}));
+ group.add(rock,core,aura);
+ const startPos=new THREE.Vector3(-15,34,-16),endPos=new THREE.Vector3(0,.4,2);
+ group.position.copy(startPos);
+ if(effectsGroup)effectsGroup.add(group);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(1.2,.24,10,36),new THREE.MeshBasicMaterial({color:'#ff8e36',transparent:true,opacity:0}));
+ ring.rotation.x=Math.PI/2;ring.position.set(endPos.x,.35,endPos.z);
+ if(effectsGroup)effectsGroup.add(ring);
+ meteorEvent={start:now,lastFrame:now,impactAt:null,phase:'falling',group,rock,ring,startPos,endPos,trail:[],modalShown:false};
+ toast('☄️ Campaign timer expired! Huge meteor incoming!',3500);
+}
+function updateMeteorEvent(now){
+ if(!meteorEvent)return;
+ const dt=Math.min(.05,(now-(meteorEvent.lastFrame||now))/1000);
+ meteorEvent.lastFrame=now;
+ if(meteorEvent.phase==='falling'){
+  const p=Math.min(1,(now-meteorEvent.start)/2150);
+  const ease=p*p;
+  meteorEvent.group.position.lerpVectors(meteorEvent.startPos,meteorEvent.endPos,ease);
+  meteorEvent.rock.rotation.x+=dt*3.2;meteorEvent.rock.rotation.y+=dt*2.4;
+  disasterShake.set((Math.random()-.5)*p*.22,(Math.random()-.5)*p*.14,(Math.random()-.5)*p*.22);
+  if(effectsGroup&&Math.random()<.85){
+   const puff=new THREE.Mesh(new THREE.SphereGeometry(.42+Math.random()*.45,8,6),new THREE.MeshBasicMaterial({color:Math.random()>.45?'#ff7a2e':'#ffcf5c',transparent:true,opacity:.82}));
+   puff.position.copy(meteorEvent.group.position).add(new THREE.Vector3((Math.random()-.5)*.9,(Math.random()-.5)*.9,(Math.random()-.5)*.9));
+   effectsGroup.add(puff);
+   meteorEvent.trail.push({mesh:puff,life:.6,maxLife:.6});
+  }
+  if(p>=1){
+   meteorEvent.phase='impact';
+   meteorEvent.impactAt=now;
+   meteorEvent.group.visible=false;
+   playSfx('collapse');
+   playThunderSound(1.4);
+   // Break everything across the city
+   for(const b of state.buildings.values()){
+    if(b.status==='destroyed')continue;
+    setBuildingStatus(b,'destroyed','quake');
+    if(effectsGroup){
+     const bp=worldPos(b.c,b.r);
+     for(let k=0;k<4;k++){
+      const deb=new THREE.Mesh(new THREE.BoxGeometry(.16,.14,.16),k%2?M.rubble:M.charred);
+      deb.position.set(bp.x+(Math.random()-.5)*.5,.35,bp.z+(Math.random()-.5)*.5);
+      effectsGroup.add(deb);
+      meteorEvent.trail.push({mesh:deb,vx:(Math.random()-.5)*5,vy:3+Math.random()*4,vz:(Math.random()-.5)*5,life:1.5,maxLife:1.5,grav:true});
+     }
+    }
+   }
+   while(cityCars.length){const c=cityCars.pop();trafficGroup?.remove(c.mesh)}
+   while(cityPeople.length){const cp=cityPeople.pop();peopleGroup?.remove(cp.mesh)}
+   state.residents=0;state.visitors=0;state.population=0;state.trust=0;
+   updateUI();
+  }
+ }else if(meteorEvent.phase==='impact'){
+  const ip=Math.min(1,(now-meteorEvent.impactAt)/1900);
+  const scale=1+ip*24;
+  meteorEvent.ring.scale.set(scale,scale,1);
+  meteorEvent.ring.material.opacity=Math.max(0,.92*(1-ip));
+  const shakePow=Math.max(0,(1-ip)*.55);
+  disasterShake.set((Math.random()-.5)*shakePow,(Math.random()-.5)*shakePow*.6,(Math.random()-.5)*shakePow);
+  if(ip>=1&&!meteorEvent.modalShown){
+   meteorEvent.modalShown=true;
+   disasterShake.set(0,0,0);
+   openModal('☄️ METEOR IMPACT // TIME EXPIRED','<div class="disaster-result"><small>CAMPAIGN TIMER ENDED</small><br><strong>CITY OBLITERATED</strong><p>Time ran out before all city goals were completed. A massive meteor struck and destroyed everything.</p></div>',[{label:'BACK TO MENU',primary:true,run:()=>location.reload()}]);
+  }
+ }
+ for(let i=meteorEvent.trail.length-1;i>=0;i--){
+  const tr=meteorEvent.trail[i];
+  tr.life-=dt;
+  if(tr.grav){
+   tr.mesh.position.x+=tr.vx*dt;tr.mesh.position.y+=tr.vy*dt;tr.mesh.position.z+=tr.vz*dt;
+   tr.vy-=9.2*dt;
+  }
+  if(tr.mesh.material)tr.mesh.material.opacity=Math.max(0,tr.life/tr.maxLife);
+  if(tr.life<=0){effectsGroup?.remove(tr.mesh);meteorEvent.trail.splice(i,1)}
+ }
+}
 function formatCampaignTime(){const seconds=Math.max(0,Math.ceil(state.campaignRemaining));return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`}
-function updateCampaignTimer(now){if(!lastCampaignFrame){lastCampaignFrame=now;return}const elapsed=Math.max(0,(now-lastCampaignFrame)/1000);lastCampaignFrame=now;if(state.campaignEnded)return;state.campaignRemaining=Math.max(0,state.campaignRemaining-elapsed);const clock=$('#campaign-clock');if(clock)clock.textContent=formatCampaignTime();if(state.campaignRemaining<=0){state.campaignEnded=true;openModal('CAMPAIGN ENDED','<p>The campaign timer expired before the city goals were complete.</p>',[{label:'START A NEW CITY',primary:true,run:()=>location.reload()}])}}
+function updateCampaignTimer(now){if(!lastCampaignFrame){lastCampaignFrame=now;return}const elapsed=Math.max(0,(now-lastCampaignFrame)/1000);lastCampaignFrame=now;if(state.campaignEnded)return;state.campaignRemaining=Math.max(0,state.campaignRemaining-elapsed);const clock=$('#campaign-clock');if(clock)clock.textContent=formatCampaignTime();if(state.campaignRemaining<=0){triggerMeteorEnd(now)}}
 
-function saveGame(){const data={player:state.player,city:state.city,money:state.money,residents:state.residents,visitors:state.visitors,population:state.population,trust:state.trust,day:state.day,gameMinutes:state.gameMinutes,rainMode:state.rainMode,rainLevel:state.rainLevel,campaignRemaining:state.campaignRemaining,waterSolved:state.waterSolved,unlocked:[...state.unlocked],leveledTiles:[...state.leveledTiles],deaths:state.deaths,survived:state.survived,lastEvaluation:state.lastEvaluation,departures:state.departures,disasters:state.disasters,nextDisaster:state.nextDisaster,disasterDay:state.disasterDay,buildings:[...state.buildings.values()].filter(b=>b.status!=='destroyed').map(({id,c,r,status,variant,paidCost,hasSignal,signalMode,signalCost,wear,waterDepth,floodDays,mesh})=>({id,c,r,status,variant,paidCost:paidCost??0,hasSignal:Boolean(hasSignal),signalMode:signalMode||'auto',signalCost:signalCost||0,wear:wear||0,waterDepth:waterDepth||0,floodDays:floodDays||0,rotation:mesh?.rotation?.y||0}))};localStorage.setItem('aftershock-mvp-save-v1',JSON.stringify(data));toast('City saved locally')}
-function loadGame(data){const frontOnly=(list)=>list.filter(id=>{if(!id.includes(','))return true;const [cx,cz]=id.split(',').map(Number);return isFrontChunkCoords(cx,cz)});state.player=data.player||'';state.city=data.city||'';state.money=data.money??12000;state.trust=data.trust??55;state.day=data.day||1;state.gameMinutes=data.gameMinutes??480;state.rainMode=data.rainMode||'auto';state.rainLevel=data.rainLevel||'clear';rainSim=null;state.campaignRemaining=data.campaignRemaining??600;state.waterSolved=data.waterSolved||false;state.deaths=data.deaths||0;state.survived=data.survived||0;state.lastEvaluation=data.lastEvaluation||null;state.disasters=data.disasters||0;state.unlocked=new Set(frontOnly(data.unlocked||['0,0']));state.leveledTiles=new Set(data.leveledTiles||[]);if(!state.leveledTiles.size){const legacy=frontOnly(data.leveled||data.leved||[]);legacy.forEach(id=>{if(id.includes(',')){const [cx,cz]=id.split(',').map(Number);const {cMin,cMax,rMin,rMax}=chunkTileBounds(cx,cz);for(let r=rMin;r<=rMax;r++)for(let c=cMin;c<=cMax;c++)state.leveledTiles.add(key(c,r))}});if(!state.leveledTiles.size)initStarterLeveledTiles()}data.buildings?.forEach(b=>{if(isFrontTile(b.c,b.r))state.leveledTiles.add(key(b.c,b.r))});for(const tk of state.leveledTiles){const [c,r]=tk.split(',').map(Number);clearTileRocks(c,r)}updateLockedTiles();data.buildings?.forEach(b=>{if(!isFrontTile(b.c,b.r))return;placeBuilding(b.id,b.c,b.r,true,b.variant||(b.id==='road'?'auto':'small'),b.rotation??0,b.paidCost??0);const placed=state.buildings.get(key(b.c,b.r));if(placed){placed.wear=b.wear||0;placed.waterDepth=b.waterDepth||0;placed.floodDays=b.floodDays||0;if(b.status==='damaged')setBuildingStatus(placed,'damaged','quake');if(b.hasSignal)attachSignalToRoad(placed,b.signalMode||'auto',true,b.signalCost||0)}});state.residents=data.residents??Math.round((data.population||0)*.8);state.visitors=data.visitors??Math.max(0,(data.population||0)-state.residents);state.population=state.residents+state.visitors;syncPopulationToCapacity();updateDayNightLighting(performance.now(),true);updateUI();syncPuddleAndUtilityMeshes(performance.now())}
+function saveGame(){const data={player:state.player,city:state.city,money:state.money,residents:state.residents,visitors:state.visitors,population:state.population,trust:state.trust,day:state.day,gameMinutes:state.gameMinutes,rainMode:state.rainMode,rainLevel:state.rainLevel,campaignRemaining:state.campaignRemaining,waterSolved:state.waterSolved,unlocked:[...state.unlocked],leveledTiles:[...state.leveledTiles],deaths:state.deaths,survived:state.survived,lastEvaluation:state.lastEvaluation,departures:state.departures,disasters:state.disasters,nextDisaster:state.nextDisaster,disasterDay:state.disasterDay,buildings:[...state.buildings.values()].filter(b=>b.status!=='destroyed').map(({id,c,r,status,variant,paidCost,hasSignal,signalMode,signalCost,hasLightDecor,lightDecorId,lightDecorRot,lightDecorCost,wear,waterDepth,floodDays,mesh})=>({id,c,r,status,variant,paidCost:paidCost??0,hasSignal:Boolean(hasSignal),signalMode:signalMode||'auto',signalCost:signalCost||0,hasLightDecor:Boolean(hasLightDecor),lightDecorId:lightDecorId||null,lightDecorRot:lightDecorRot||0,lightDecorCost:lightDecorCost||0,wear:wear||0,waterDepth:waterDepth||0,floodDays:floodDays||0,rotation:mesh?.rotation?.y||0}))};localStorage.setItem('aftershock-mvp-save-v1',JSON.stringify(data));toast('City saved locally')}
+function loadGame(data){const frontOnly=(list)=>list.filter(id=>{if(!id.includes(','))return true;const [cx,cz]=id.split(',').map(Number);return isFrontChunkCoords(cx,cz)});state.player=data.player||'';state.city=data.city||'';state.money=data.money??12000;state.trust=data.trust??55;state.day=data.day||1;state.gameMinutes=data.gameMinutes??480;state.rainMode=data.rainMode||'auto';state.rainLevel=data.rainLevel||'clear';rainSim=null;state.campaignRemaining=data.campaignRemaining??600;state.waterSolved=data.waterSolved||false;state.deaths=data.deaths||0;state.survived=data.survived||0;state.lastEvaluation=data.lastEvaluation||null;state.disasters=data.disasters||0;state.unlocked=new Set(frontOnly(data.unlocked||['0,0']));state.leveledTiles=new Set(data.leveledTiles||[]);if(!state.leveledTiles.size){const legacy=frontOnly(data.leveled||data.leved||[]);legacy.forEach(id=>{if(id.includes(',')){const [cx,cz]=id.split(',').map(Number);const {cMin,cMax,rMin,rMax}=chunkTileBounds(cx,cz);for(let r=rMin;r<=rMax;r++)for(let c=cMin;c<=cMax;c++)state.leveledTiles.add(key(c,r))}});if(!state.leveledTiles.size)initStarterLeveledTiles()}data.buildings?.forEach(b=>{if(isFrontTile(b.c,b.r))state.leveledTiles.add(key(b.c,b.r))});for(const tk of state.leveledTiles){const [c,r]=tk.split(',').map(Number);clearTileRocks(c,r)}updateLockedTiles();data.buildings?.forEach(b=>{if(!isFrontTile(b.c,b.r))return;placeBuilding(b.id,b.c,b.r,true,b.variant||(b.id==='road'?'auto':'small'),b.rotation??0,b.paidCost??0);const placed=state.buildings.get(key(b.c,b.r));if(placed){placed.wear=b.wear||0;placed.waterDepth=b.waterDepth||0;placed.floodDays=b.floodDays||0;if(b.status==='damaged')setBuildingStatus(placed,'damaged','quake');if(b.hasSignal)attachSignalToRoad(placed,b.signalMode||'auto',true,b.signalCost||0);if(b.hasLightDecor&&b.lightDecorId)attachLightDecorToRoad(placed,b.lightDecorId,b.lightDecorRot||0,true,b.lightDecorCost||0)}});state.residents=data.residents??Math.round((data.population||0)*.8);state.visitors=data.visitors??Math.max(0,(data.population||0)-state.residents);state.population=state.residents+state.visitors;syncPopulationToCapacity();updateDayNightLighting(performance.now(),true);updateUI();syncPuddleAndUtilityMeshes(performance.now())}
 
 const DAY_NIGHT_KEYS=[
  {h:0,sky:'#0d1829',hs:'#263c5e',hg:'#171f26',hi:.82,sc:'#9fbdf0',si:.62,exp:.95},
@@ -4022,10 +4836,33 @@ function updateDayNightLighting(now=performance.now(),forceHud=false){
   cachedCityPower=typeof getStats==='function'?getStats().power>0:true;
  }
  const weatherGlow=Math.max(activeDisaster?.skyWeight||0,ambRainW*.85);
- streetLampMat.emissiveIntensity=Math.max(nightFactor,weatherGlow*.7)*2.4;
- headlightMat.emissiveIntensity=.15+Math.max(nightFactor,weatherGlow*.85)*2.2;
- taillightMat.emissiveIntensity=.2+Math.max(nightFactor,weatherGlow*.75)*1.6;
- M.glass.emissiveIntensity=cachedCityPower?Math.max(nightFactor,weatherGlow*.45)*.95:0;
+ const festGlow=celebrationState?celebrationState.skyGlow:0;
+ if(festGlow>0){
+  _dSky.set('#14243d');scene.background.lerp(_dSky,festGlow*.72);
+  _dHs.set('#4c71a8');hemiLight.color.lerp(_dHs,festGlow*.6);
+  sunLight.color.lerp(_dSc.set('#ffd98c'),festGlow*.55);
+  sunLight.intensity=Math.max(sunLight.intensity,1.5);
+  renderer.toneMappingExposure=Math.max(renderer.toneMappingExposure,1.18);
+ }
+ if(meteorEvent){
+  const mW=meteorEvent.phase==='impact'?1:Math.min(.85,(performance.now()-meteorEvent.start)/2150);
+  _dSky.set(meteorEvent.phase==='impact'?'#5c2014':'#2a161b');scene.background.lerp(_dSky,mW);
+  hemiLight.color.lerp(_dHs.set('#ff884d'),mW*.65);
+  if(meteorEvent.phase==='impact'){
+   const flash=Math.max(0,1-(performance.now()-meteorEvent.impactAt)/450);
+   hemiLight.intensity+=flash*3.2;sunLight.intensity+=flash*4.0;
+  }
+ }
+ const lampLevel=Math.max(nightFactor,weatherGlow*.7,festGlow*1.35);
+ const winLevel=(cachedCityPower||festGlow>0)?Math.max(nightFactor,weatherGlow*.45,festGlow*1.65):0;
+ streetLampMat.emissiveIntensity=lampLevel*2.4;
+ headlightMat.emissiveIntensity=.15+Math.max(nightFactor,weatherGlow*.85,festGlow)*2.2;
+ taillightMat.emissiveIntensity=.2+Math.max(nightFactor,weatherGlow*.75,festGlow)*1.6;
+ M.glass.emissiveIntensity=winLevel*.95;
+ for(const wm of nightWindowMats)wm.emissiveIntensity=winLevel*1.25;
+ for(const lm of nightLampMats)lm.emissiveIntensity=(lm.userData.baseEmissive||.4)+lampLevel*2.1;
+ const poolOpacity=Math.min(.62,lampLevel*.52);
+ for(const pm of nightPoolMats)pm.opacity=poolOpacity;
 }
 
 function formatGameTime(){const minuteOfDay=((Math.floor(state.gameMinutes)%1440)+1440)%1440;return `${String(Math.floor(minuteOfDay/60)).padStart(2,'0')}:${String(minuteOfDay%60).padStart(2,'0')}`}
@@ -4093,12 +4930,12 @@ function updateAiVisionOverlay(silent=false){
  }
  if(!silent)toast(`AI Digital Twin: ${results.length} tiles inferred in ${elapsedMs.toFixed(2)} ms (${ips.toLocaleString('en-IN')} inf/s)`,3200);
 }
-function animate(){requestAnimationFrame(animate);const now=performance.now();fpsFrames++;if(now-fpsLast>=500){const fps=Math.round((fpsFrames*1000)/(now-fpsLast));const fpsEl=$('#fps');if(fpsEl)fpsEl.textContent=String(fps);fpsFrames=0;fpsLast=now}if(!hardwarePopulated&&renderer){hardwarePopulated=true;const hw=detectHardwareProfile(renderer.getContext());if($('#device-label'))$('#device-label').textContent=hw.deviceLabel;if($('#ai-hardware'))$('#ai-hardware').textContent=hw.aiRuntime}updateOceanWaves(now);updateAmbientAudio(now);if(!state.simulationPaused){updateActiveDisaster(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now)}if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
+function animate(){requestAnimationFrame(animate);const now=performance.now();fpsFrames++;if(now-fpsLast>=500){const fps=Math.round((fpsFrames*1000)/(now-fpsLast));const fpsEl=$('#fps');if(fpsEl)fpsEl.textContent=String(fps);fpsFrames=0;fpsLast=now}if(!hardwarePopulated&&renderer){hardwarePopulated=true;const hw=detectHardwareProfile(renderer.getContext());if($('#device-label'))$('#device-label').textContent=hw.deviceLabel;if($('#ai-hardware'))$('#ai-hardware').textContent=hw.aiRuntime}updateOceanWaves(now);updateVaporCoins(now);updateAmbientAudio(now);updateMeteorEvent(now);updateCelebration(now);if(celebrationState||meteorEvent)updateDayNightLighting(now);if(!state.simulationPaused){updateActiveDisaster(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now)}if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
 
 function setIntroProgress(value,status){const percent=Math.round(value);$('#loading-percent').textContent=`${percent}%`;$('#loading-status').textContent=status;$('#loading-bar').style.width=`${percent}%`}
 
 function unlockCampaignAudio(){ensureAudioEngine();updateMuteUI()}
-function showGame(starter=true){$('#intro').classList.add('hidden');$('#intro').classList.remove('setup-mode');$('#login').classList.add('hidden');$('#game').classList.remove('hidden');unlockCampaignAudio();loadCatalogModels();if(starter){state.campaignRemaining=600;state.campaignEnded=false;state.residents=0;state.visitors=0;state.population=0;state.peakPopulation=0;state.deaths=0;state.survived=0;state.lastEvaluation=null;state.disasters=0;state.tutorialRewardGranted=false;state.rainMode='auto';state.rainLevel='clear';rainPhaseTimer=0;rainSeqIdx=0;initStarterLeveledTiles()}initScene();lastCampaignFrame=performance.now();lastCycleFrame=lastCampaignFrame;lastCampaignDisplay=-1;if(starter)addStarterCity();addPopulationUI();$('#hud-city').textContent=state.city.toUpperCase();$('#hud-commander').textContent=`COMMANDER ${state.player.toUpperCase()}`;renderTools();updateModeUI();updateDayNightLighting(lastCampaignFrame,true);updateUI();}
+function showGame(starter=true){meteorEvent=null;celebrationState=null;$('#event-banner')?.classList.add('hidden');$('#intro').classList.add('hidden');$('#intro').classList.remove('setup-mode');$('#login').classList.add('hidden');$('#game').classList.remove('hidden');unlockCampaignAudio();loadCatalogModels();if(starter){state.campaignRemaining=600;state.campaignEnded=false;state.residents=0;state.visitors=0;state.population=0;state.peakPopulation=0;state.deaths=0;state.survived=0;state.lastEvaluation=null;state.disasters=0;state.tutorialRewardGranted=false;state.rainMode='auto';state.rainLevel='clear';rainPhaseTimer=0;rainSeqIdx=0;initStarterLeveledTiles()}initScene();lastCampaignFrame=performance.now();lastCycleFrame=lastCampaignFrame;lastCampaignDisplay=-1;if(starter)addStarterCity();addPopulationUI();$('#hud-city').textContent=state.city.toUpperCase();$('#hud-commander').textContent=`COMMANDER ${state.player.toUpperCase()}`;renderTools();updateModeUI();updateDayNightLighting(lastCampaignFrame,true);updateUI();}
 
 window.addEventListener('pointerdown',()=>ensureAudioEngine(),{once:true});
 updateMuteUI();
@@ -4153,24 +4990,39 @@ $('#ai-report')?.addEventListener('click',()=>{playSfx('modal');const s=getStats
 $('#ai-more')?.addEventListener('click',()=>{if(trafficCrashes.length>0)showCrashModal(trafficCrashes[0]);else $('#ai-report')?.click()});
 $('#weather-label')?.addEventListener('click',cycleRainMode);
 
-/* DEV ONLY: quick fund testing bar (remove before release) */
+function openIntelGrantMiniGame(rewardPerStage=500,missingNote=''){
+ playSfx('modal');
+ launchIntelPowerUpRescue({
+  rewardPerStage,
+  missingNote,
+  playSfx,
+  onPauseChange:paused=>{
+   state.simulationPaused=Boolean(paused);
+   if(!paused)resumeSimulationAfterIntelPuzzle();
+  },
+  onClaimFunds:amount=>{
+   state.money+=amount;
+   updateUI();
+   refreshCampaignGoals();
+   checkWinLoss();
+   playSfx('coin');
+   toast(`⚡ Intel Grant claimed: +₹${amount.toLocaleString('en-IN')} credited to city treasury!`,4200);
+  }
+ });
+}
+/* Funds from Intel corporate grant triggers (awarded upon clearing challenge) */
+$('#intel-grant-game-btn')?.addEventListener('click',()=>openIntelGrantMiniGame(500));
 document.querySelectorAll('[data-dev-fund]').forEach(btn=>btn.addEventListener('click',()=>{
- const amt=Number(btn.dataset.devFund)||0;
+ const amt=Number(btn.dataset.devFund)||500;
  if(amt<=0)return;
- state.money+=amt;
- updateUI();refreshCampaignGoals();playSfx('coin');
- toast(`[DEV] +₹${amt.toLocaleString('en-IN')} added`);
+ openIntelGrantMiniGame(amt,`TARGET GRANT: Beat this 1-minute challenge to earn ₹${amt.toLocaleString('en-IN')}!`);
 }));
 $('#dev-fund-add')?.addEventListener('click',()=>{
  const inp=$('#dev-fund-custom');
- const amt=Math.max(0,Math.round(Number(inp?.value||0)));
- if(!amt){playSfx('error');toast('Enter a valid dev fund amount');return}
- state.money+=amt;
- updateUI();refreshCampaignGoals();playSfx('coin');
- toast(`[DEV] +₹${amt.toLocaleString('en-IN')} added`);
+ const amt=Math.max(500,Math.round(Number(inp?.value||0)));
+ if(!amt){playSfx('error');toast('Enter a valid Intel grant amount');return}
+ openIntelGrantMiniGame(amt,`CUSTOM GRANT: Beat this 1-minute challenge to earn ₹${amt.toLocaleString('en-IN')}!`);
 });
-if(window.location.search.includes('dev=1'))$('#dev-funds-bar')?.classList.remove('hidden');
-$('#dev-fund-hide')?.addEventListener('click',()=>$('#dev-funds-bar')?.classList.add('hidden'));
 $('#ai-vision-btn')?.addEventListener('click',()=>{aiVisionEnabled=!aiVisionEnabled;$('#ai-vision-btn')?.classList.toggle('active',aiVisionEnabled);updateAiVisionOverlay()});
 $('#ai-benchmark-btn')?.addEventListener('click',()=>{
  playSfx('modal');

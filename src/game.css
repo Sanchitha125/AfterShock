@@ -70,17 +70,18 @@
 .pm-tool-btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
 @keyframes pmFlow{from{stroke-dashoffset:20}to{stroke-dashoffset:0}}
 
-/* DEV ONLY: quick fund testing bar (remove before release) */
-.dev-funds-bar{flex:none;display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:4px 18px;background:#0c1d2b;border-bottom:1px solid #2b4a5e;font:8.5px/1 'DM Mono';color:#9bb2bf}
+/* Funds from Intel corporate treasury bar */
+.dev-funds-bar{flex:none;display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:4px 18px;background:#0a1c2b;border-bottom:1px solid #244860;font:8.5px/1 'DM Mono';color:#9ec0d4}
 .dev-funds-bar.hidden{display:none}
-.dev-funds-bar .dev-tag{background:#3a2b14;border:1px solid #d49d3b;color:#ffd06b;padding:3px 6px;font-weight:800;letter-spacing:.6px}
-.dev-funds-bar .dev-label{color:#7f98a9;letter-spacing:.6px}
+.dev-funds-bar .dev-tag{background:#0b2c4a;border:1px solid #27d7f4;color:#7eeeff;padding:3px 7px;font-weight:800;letter-spacing:.6px}
+.dev-funds-bar .intel-grant-btn{background:linear-gradient(135deg,#0d3d68,#082846);border:1px solid #22d3ee;color:#a5f3fc;font-weight:800;box-shadow:0 0 12px rgba(34,211,238,.22)}
+.dev-funds-bar .intel-grant-btn:hover{border-color:#facc15;color:#fde047}
+.dev-funds-bar .dev-label{color:#7fa3b8;letter-spacing:.6px}
 .dev-funds-bar button{border:1px solid #2c5268;background:#122b3d;color:#c7f36b;padding:4px 8px;font:8.5px/1 'DM Mono';cursor:pointer}
 .dev-funds-bar button:hover{border-color:#c7f36b;background:#193b52;color:#fff}
 .dev-funds-bar .dev-custom{display:flex;align-items:center;gap:4px;margin-left:auto}
 .dev-funds-bar input{width:78px;height:22px;border:1px solid #2c5268;background:#081622;color:#eef6fa;padding:0 6px;font:9px 'DM Mono';outline:none}
 .dev-funds-bar input:focus{border-color:#c7f36b}
-.dev-funds-bar .dev-hide{border-color:#453139;background:#26181e;color:#d69ba2;padding:4px 7px}
 
 /* Evacuation Warning & Calamity Evaluation Metrics */
 .event-banner.evac{background:linear-gradient(90deg,#521b18f2,#7a3714f2);border-color:#ffbe5c;color:#fff6de;animation:evacPulse .75s ease-in-out infinite alternate}
@@ -128,7 +129,36 @@
 .insight-list{padding-left:18px;color:#bfd0d8;font-size:11px;line-height:2}
 .status-pill.online{color:#c7f36b!important;border-color:#52733b!important;background:#1b2c1c!important}
 .event-banner{z-index:25!important}
+.event-banner.celebrate{background:linear-gradient(90deg,#123524f2,#1b4d3ef2);border-color:#ffd44d;color:#fff7cc;box-shadow:0 0 24px rgba(255,212,77,.35)}
+.city-vitals-panel{margin-top:6px}
 #ai-vision-btn{width:auto!important;padding:0 9px;font-size:9px!important;letter-spacing:.6px;white-space:nowrap}
 #ai-vision-btn.active{background:#0e3d4c;border-color:#3ce2ff;color:#8cf3ff;box-shadow:0 0 12px rgba(60,226,255,.35)}
 #ai-benchmark-btn{display:block;padding:6px 8px!important;border:1px solid #355d70!important;background:#0d2534!important;color:#6de6ff!important;text-align:center;cursor:pointer}
 #ai-benchmark-btn:hover{border-color:#5de1d2!important;color:#fff!important}
+
+/* Visual Spend-and-Vaporize Callouts & Insufficient Funds Flash */
+.toast{z-index:1300!important}
+.toast.toast-bad{border-color:#ff5f6d!important;background:#2a1118f5!important;color:#ffd5da!important;box-shadow:0 8px 24px rgba(255,65,84,.28)}
+.spend-callout{position:absolute;z-index:48;pointer-events:none;transform:translate(-50%,-10px);padding:4px 9px;border-radius:999px;border:1px solid rgba(56,189,248,.65);background:linear-gradient(135deg,rgba(8,24,41,.94),rgba(14,36,59,.92));color:#ffe270;font:700 12px/1 'DM Mono',monospace;letter-spacing:.3px;white-space:nowrap;box-shadow:0 0 14px rgba(250,204,21,.35),0 0 8px rgba(34,211,238,.25);text-shadow:0 1px 6px rgba(250,204,21,.45);animation:spendCalloutRise .75s cubic-bezier(.16,.85,.3,1) forwards}
+.hud-spend-callout{position:fixed;z-index:1250;pointer-events:none;transform:translate(-50%,0);padding:2px 8px;border-radius:999px;border:1px solid rgba(250,204,21,.65);background:rgba(12,28,44,.95);color:#ffe270;font:700 11px/1.2 'DM Mono',monospace;white-space:nowrap;box-shadow:0 0 12px rgba(250,204,21,.38);animation:hudSpendRise .74s cubic-bezier(.16,.85,.3,1) forwards}
+@keyframes spendCalloutRise{
+  0%{opacity:0;transform:translate(-50%,-4px) scale(.84)}
+  18%{opacity:1;transform:translate(-50%,-18px) scale(1.06)}
+  75%{opacity:.95;transform:translate(-50%,-42px) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-56px) scale(.92)}
+}
+@keyframes hudSpendRise{
+  0%{opacity:0;transform:translate(-50%,0) scale(.85)}
+  20%{opacity:1;transform:translate(-50%,10px) scale(1.05)}
+  100%{opacity:0;transform:translate(-50%,-16px) scale(.92)}
+}
+.money-flash-bad{animation:moneyFlashBad .58s ease-out}
+#money.money-flash-bad{color:#ff5f6d!important;text-shadow:0 0 12px rgba(255,75,92,.7)}
+.top-stats>div.money-flash-bad{background:rgba(120,20,34,.45);box-shadow:inset 0 0 0 1px rgba(255,95,109,.75),0 0 14px rgba(255,75,92,.35);border-radius:6px}
+@keyframes moneyFlashBad{
+  0%,100%{transform:translateX(0)}
+  18%{transform:translateX(-4px)}
+  36%{transform:translateX(4px)}
+  54%{transform:translateX(-3px)}
+  72%{transform:translateX(2px)}
+}
