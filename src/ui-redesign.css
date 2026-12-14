@@ -25,15 +25,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 1. TOP HEADER BAR (3 CLEAR GROUPS) */
+/* 1. TOP HEADER BAR (3 HORIZONTAL ZONES ~70px HEIGHT) */
 .game-screen .topbar {
   height: auto !important;
-  min-height: 76px;
+  min-height: 70px;
   display: grid !important;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  padding: 8px 16px !important;
+  gap: 12px;
+  padding: 7px 14px !important;
   background: linear-gradient(180deg, #091a2c 0%, #071524 100%) !important;
   border-bottom: 1px solid var(--ui-border) !important;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
@@ -42,7 +42,7 @@
 .hdr-left {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -58,8 +58,8 @@
   gap: 1px;
   font-family: 'Barlow Condensed', sans-serif;
   font-weight: 900;
-  font-size: 23px;
-  line-height: 0.92;
+  font-size: 24px;
+  line-height: 0.9;
   letter-spacing: 0.05em;
   color: #e6fbff;
 }
@@ -68,7 +68,7 @@
   text-shadow: 0 0 18px rgba(34, 211, 238, 0.45);
 }
 .hdr-brand-row .brand-small small {
-  font: 700 8.5px/1.2 var(--ui-num);
+  font: 700 8px/1.2 var(--ui-num);
   letter-spacing: 0.14em;
   color: var(--ui-muted);
 }
@@ -76,59 +76,60 @@
 .hdr-sub-tags {
   display: flex;
   align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .hdr-sub-tags .hud-level-badge {
-  padding: 3px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(34, 211, 238, 0.32);
-  background: rgba(11, 34, 56, 0.9);
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(34, 211, 238, 0.3);
+  background: rgba(11, 34, 56, 0.85);
   color: var(--ui-cyan);
-  font: 700 9px/1.1 var(--ui-num);
+  font: 700 8.5px/1.1 var(--ui-num);
 }
 
 .hdr-sub-tags .city-title {
   margin-right: 0;
   min-width: 0;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: 6px;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 5px;
   background: rgba(11, 28, 46, 0.85);
   border: 1px solid var(--ui-border);
 }
 .hdr-sub-tags .city-title > div {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 .hdr-sub-tags .city-title b {
-  font-size: 9.5px;
+  font-size: 8.5px;
   color: #e2f3ff;
 }
 .hdr-sub-tags .city-title small {
-  font-size: 8.5px;
+  font-size: 8px;
   color: var(--ui-cyan-soft);
 }
 
-/* Header Center: Treasury + Metrics + Time */
+/* Header Center: 3 Balanced Metric Clusters */
 .hdr-center {
   display: flex;
   align-items: stretch;
   justify-content: center;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .hdr-treasury {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 5px;
-  padding: 6px 11px !important;
-  border-radius: 11px;
+  gap: 4px;
+  padding: 5px 10px !important;
+  border-radius: 10px;
   background: var(--ui-panel) !important;
   border: 1px solid var(--ui-border) !important;
   border-bottom: 1px solid var(--ui-border) !important;
@@ -138,31 +139,33 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  white-space: nowrap;
 }
 
 .hdr-treasury-label {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font: 700 10px/1 var(--ui-num);
+  gap: 5px;
+  font: 700 9.5px/1 var(--ui-num);
   color: var(--ui-muted);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
 }
 .hdr-treasury-label b {
-  font-size: 13.5px;
+  font-size: 13px;
   color: #fef08a;
   font-weight: 800;
 }
 
 .hdr-treasury .intel-grant-btn {
-  padding: 4px 9px !important;
-  border-radius: 7px;
+  padding: 3px 8px !important;
+  border-radius: 6px;
   border: 1px solid rgba(34, 211, 238, 0.55) !important;
   background: linear-gradient(135deg, rgba(12, 58, 88, 0.92), rgba(8, 34, 58, 0.96)) !important;
   color: #a5f3fc !important;
-  font: 700 9.5px/1.1 var(--ui-num) !important;
+  font: 700 8.8px/1.1 var(--ui-num) !important;
   box-shadow: 0 0 12px rgba(34, 211, 238, 0.16);
+  white-space: nowrap;
 }
 .hdr-treasury .intel-grant-btn:hover {
   border-color: #22d3ee !important;
@@ -173,7 +176,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .hdr-chips-row button[data-dev-fund] {
@@ -325,7 +328,7 @@
 
 /* 2. MAIN WORKSPACE LAYOUT (3 BALANCED COLUMNS) */
 .game-screen .game-layout {
-  grid-template-columns: minmax(250px, 286px) minmax(0, 1fr) minmax(260px, 296px) !important;
+  grid-template-columns: minmax(256px, 278px) minmax(0, 1fr) minmax(276px, 298px) !important;
   gap: 10px;
   padding: 10px;
   background: var(--ui-bg);
@@ -336,11 +339,11 @@
   border-radius: 14px !important;
   border: 1px solid var(--ui-border) !important;
   background: linear-gradient(180deg, rgba(11, 28, 46, 0.94) 0%, rgba(7, 21, 36, 0.97) 100%) !important;
-  padding: 14px !important;
+  padding: 13px !important;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 .left-panel .panel-head,
@@ -388,7 +391,11 @@
 .left-panel .tool-list {
   display: flex !important;
   flex-direction: column !important;
-  gap: 8px !important;
+  gap: 7px !important;
+  flex: 1 1 auto;
+  min-height: 220px;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .left-panel .tool-card {
@@ -675,18 +682,20 @@
 .right-panel .campaign-goals {
   border-top: 0 !important;
   margin-top: 0 !important;
-  padding: 11px 12px !important;
+  padding: 10px 11px !important;
   border-radius: 12px;
   border: 1px solid var(--ui-border);
   background: var(--ui-card);
+  max-height: 215px;
+  overflow-y: auto;
 }
 
 .goals-prog-bar {
-  height: 6px;
+  height: 5px;
   width: 100%;
   border-radius: 999px;
   background: rgba(6, 17, 30, 0.95);
-  margin: 7px 0 8px;
+  margin: 6px 0 6px;
   overflow: hidden;
 }
 .goals-prog-bar > i {
@@ -698,8 +707,8 @@
 }
 
 .right-panel .campaign-goal {
-  padding: 5px 2px;
-  font: 600 9.5px/1.3 var(--ui-num);
+  padding: 3.5px 2px;
+  font: 600 9px/1.25 var(--ui-num);
   color: var(--ui-muted);
   border-bottom: 1px solid rgba(125, 211, 252, 0.08);
 }
@@ -796,11 +805,12 @@
 /* 5. BOTTOM TELEMETRY BAR */
 .game-screen .bottom-hud {
   height: 30px !important;
-  padding: 0 16px !important;
+  padding: 0 14px !important;
   background: #06121f !important;
   border-top: 1px solid var(--ui-border) !important;
   font: 600 9.5px/1 var(--ui-num) !important;
   color: var(--ui-muted) !important;
+  overflow: hidden;
 }
 
 .game-screen .bottom-hud .hud-dot {
@@ -808,12 +818,20 @@
   box-shadow: 0 0 8px #22c55e;
 }
 .game-screen .bottom-hud .perf-hud {
-  gap: 12px;
+  gap: 10px;
   white-space: nowrap;
+  overflow: hidden;
 }
 .game-screen .bottom-hud .perf-hud b {
   color: #e2f3ff !important;
   font-weight: 700;
+}
+.game-screen .bottom-hud #device-label {
+  display: inline-block;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
 }
 
 @media (max-width: 1180px) {

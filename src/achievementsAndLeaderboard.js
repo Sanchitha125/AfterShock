@@ -2,9 +2,13 @@ const PROFILE_STORAGE_KEY = 'aftershock-achievements-profile-v1';
 const LOCAL_BOARD_KEY = 'aftershock-local-leaderboard-v1';
 const BROADCAST_CHANNEL_NAME = 'aftershock-live-commanders-v1';
 
-const SUPABASE_URL = (import.meta?.env?.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-const SUPABASE_KEY = import.meta?.env?.VITE_SUPABASE_ANON_KEY || '';
-const SUPABASE_TABLE = import.meta?.env?.VITE_SUPABASE_LEADERBOARD_TABLE || 'aftershock_leaderboard';
+const ENV_URL = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_SUPABASE_URL : '';
+const ENV_KEY = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_SUPABASE_ANON_KEY : '';
+const ENV_TABLE = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_SUPABASE_LEADERBOARD_TABLE : '';
+const RUNTIME_ENV = typeof window !== 'undefined' ? window.__AFTERSHOCK_ENV__ || {} : {};
+const SUPABASE_URL = String(ENV_URL || RUNTIME_ENV.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_KEY = String(ENV_KEY || RUNTIME_ENV.VITE_SUPABASE_ANON_KEY || '');
+const SUPABASE_TABLE = String(ENV_TABLE || RUNTIME_ENV.VITE_SUPABASE_LEADERBOARD_TABLE || 'aftershock_leaderboard');
 
 export const ACHIEVEMENT_DEFS = [
   {
@@ -105,12 +109,18 @@ export function getPlayerProfile() {
     safeWriteJson(PROFILE_STORAGE_KEY, base);
     return base;
   }
-  return {
+  const merged = {
     ...base,
     ...stored,
     clearedPuzzles: Array.isArray(stored.clearedPuzzles) ? stored.clearedPuzzles : [],
     unlockedBadges: Array.isArray(stored.unlockedBadges) ? stored.unlockedBadges : [],
   };
+  // Heal any profile that previously recorded safety/rank without completing a wave or mission
+  if ((merged.bestScore || 0) === 0 && (merged.wavesCompleted || 0) === 0 && !merged.lastRunScore) {
+    merged.bestSafetyPct = 0;
+    merged.bestRank = '—';
+  }
+  return merged;
 }
 
 export function setCommanderCallsign(nextCallsign) {
@@ -527,17 +537,17 @@ export function recordProgressSnapshot({
       isNewRecord = true;
     }
     profile.bestScore = Math.max(profile.bestScore || 0, cleanScore);
+    profile.bestSafetyPct = Math.max(profile.bestSafetyPct || 0, cleanSafety);
+    const runRank = scoreToRank(cleanScore);
+    if (rankOrder(runRank) > rankOrder(profile.bestRank)) {
+      profile.bestRank = runRank;
+    }
     profile.lastRunWasRecord = isNewRecord;
   } else {
     profile.lastRunWasRecord = false;
   }
 
-  profile.bestSafetyPct = Math.max(profile.bestSafetyPct || 0, cleanSafety);
-  const runRank = scoreToRank(cleanScore);
-  if (rankOrder(runRank) > rankOrder(profile.bestRank)) {
-    profile.bestRank = runRank;
-  }
-  if (avgInferenceMs && avgInferenceMs > 0) {
+  if (avgInferenceMs !== null && avgInferenceMs > 0) {
     profile.fastestInferenceMs =
       profile.fastestInferenceMs === null
         ? Number(avgInferenceMs.toFixed(2))

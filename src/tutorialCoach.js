@@ -19,15 +19,15 @@ export function launchGameBasicsTutorial({ state, playSfx, onComplete }) {
     <div class="coach-card" id="coach-card" role="dialog" aria-label="Quick Start Tutorial">
       <div class="coach-header">
         <div class="coach-step-pill"><span id="coach-step-label">TUTORIAL</span><span class="coach-status-done hidden" id="coach-done-tag">✓ DONE</span></div>
-        <button type="button" class="coach-skip" id="coach-skip">SKIP ✕</button>
+        <div class="coach-dots" id="coach-dots"></div>
       </div>
       <p class="coach-text" id="coach-text"></p>
       <div class="coach-footer">
-        <div class="coach-dots" id="coach-dots"></div>
         <div class="coach-actions">
-          <button type="button" class="coach-btn-back" id="coach-back">← BACK</button>
-          <button type="button" class="coach-btn-next" id="coach-next">NEXT ▸</button>
+          <button type="button" class="coach-btn-back" id="coach-back">‹ BACK</button>
+          <button type="button" class="coach-btn-next" id="coach-next">NEXT ›</button>
         </div>
+        <button type="button" class="coach-skip" id="coach-skip">SKIP ✕</button>
       </div>
     </div>
   `;

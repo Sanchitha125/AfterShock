@@ -4731,6 +4731,7 @@ function updateCelebration(now){
   openEndMissionScreen('victory',{reason:'goals'});
  }
 }
+let lastMeasuredInferenceMs=null;
 function captureMissionMetrics(outcome='victory'){
  const s=getStats();
  const totalBuildings=state.buildings.size;
@@ -4740,18 +4741,21 @@ function captureMissionMetrics(outcome='victory'){
  const totalLives=(state.survived||0)+(state.deaths||0);
  let citizenSafetyPct;
  if(totalLives>0){
-  citizenSafetyPct=Math.max(10,Math.min(100,Math.round(((state.survived||0)/totalLives)*100)));
+  citizenSafetyPct=Math.max(0,Math.min(100,Math.round(((state.survived||0)/totalLives)*100)));
+ }else if(outcome==='in-progress'){
+  citizenSafetyPct=totalBuildings>0?Math.max(0,Math.min(100,Math.round(s.resilience*.7+(state.trust||0)*.25))):0;
  }else if(outcome==='victory'){
   citizenSafetyPct=Math.max(86,Math.min(100,Math.round(78+s.resilience*.16+(state.trust||55)*.06)));
  }else{
-  citizenSafetyPct=Math.max(24,Math.min(76,Math.round(32+s.resilience*.35+(state.trust||20)*.14)));
+  citizenSafetyPct=totalBuildings>0?Math.max(15,Math.min(76,Math.round(25+s.resilience*.35+(state.trust||20)*.14))):0;
  }
  const hw=detectHardwareProfile(renderer?.getContext());
  const bench=runIntelBenchmark(800);
- const latencyMs=Math.max(.4,Number(bench.singleMs||1.8));
+ const latencyMs=Number((bench.singleMs||1.0).toFixed(2));
+ lastMeasuredInferenceMs=latencyMs;
  const engineLabel=/intel/i.test(hw.gpu)?`NPU / ${hw.gpu.replace(/^Intel\s*/i,'').slice(0,16)} · ${hw.cores}C`:`NPU / CPU · ${hw.cores}C ACTIVE`;
  const timeBonus=outcome==='victory'?Math.min(10,Math.round((state.campaignRemaining||0)/60)):0;
- const score=Math.max(0,Math.min(100,Math.round(citizenSafetyPct*.42+infraSavedPct*.3+Math.min(100,s.resilience)*.2+timeBonus)));
+ const score=totalBuildings===0&&outcome==='in-progress'?0:Math.max(0,Math.min(100,Math.round(citizenSafetyPct*.42+infraSavedPct*.3+Math.min(100,s.resilience)*.2+timeBonus)));
  return{
   s,
   citizenSafetyPct,
@@ -5073,22 +5077,27 @@ function restartMissionClean({bonusFunds=0,nextMission=false,levelId=null}={}){
 }
 function syncAchievementTelemetry(opts={}){
  try{
-  const m=opts.metrics||captureMissionMetrics(opts.isVictory?'victory':'defeat');
+  const isEnd=Boolean(opts.isMissionEnd);
+  const isWave=Boolean(opts.isWaveComplete);
+  const mode=opts.isVictory?'victory':isEnd?'defeat':'in-progress';
+  const m=opts.metrics||(isEnd||isWave||opts.measureAi?captureMissionMetrics(mode):null);
   const hw=detectHardwareProfile(renderer?.getContext());
   const eng=/intel/i.test(hw.gpu)?`Intel ${hw.gpu.replace(/^Intel\s*/i,'').slice(0,18)}`:'WebGL On-Device';
+  const liveScore=opts.score??m?.score??0;
+  const liveSafety=opts.citizenSafety??m?.citizenSafetyPct??0;
   return recordProgressSnapshot({
    callsign:state.player||'COMMANDER',
-   score:opts.score??m.score,
-   citizenSafety:opts.citizenSafety??m.citizenSafetyPct,
+   score:liveScore,
+   citizenSafety:liveSafety,
    wave:state.disasters||0,
-   intelHubBuilt:Boolean(opts.intelHubBuilt||state.intelHubAcquired||(m.s?.intelCount||0)>0),
+   intelHubBuilt:Boolean(opts.intelHubBuilt||state.intelHubAcquired||(m?.s?.intelCount||0)>0),
    clearedPuzzleId:opts.clearedPuzzleId||null,
    isVictory:Boolean(opts.isVictory),
-   isWaveComplete:Boolean(opts.isWaveComplete),
-   isMissionEnd:Boolean(opts.isMissionEnd),
-   avgInferenceMs:m.latencyMs,
+   isWaveComplete:isWave,
+   isMissionEnd:isEnd,
+   avgInferenceMs:m?.latencyMs??lastMeasuredInferenceMs,
    engineLabel:eng,
-   statusText:opts.statusText||(state.disasters>0?`PLAYING WAVE ${state.disasters}`:'BUILDING CITY')
+   statusText:opts.statusText||(state.disasters>0?`PLAYING WAVE ${state.disasters}`:state.buildings.size>0?'BUILDING CITY':'READY FOR COMMAND')
   });
  }catch{
   return{isNewRecord:false,unlockedNow:[]};
@@ -5096,7 +5105,7 @@ function syncAchievementTelemetry(opts={}){
 }
 function openRankLeaderboardModal(initialTab='personal'){
  playSfx('modal');
- syncAchievementTelemetry();
+ syncAchievementTelemetry({measureAi:state.buildings.size>0});
  showAchievementLeaderboardModal({
   initialTab,
   playSfx,
@@ -5478,6 +5487,7 @@ function updateAiVisionOverlay(silent=false){
  }
  if(!batch.length)return;
  const {results,elapsedMs,ips}=runBatchInference(batch);
+ lastMeasuredInferenceMs=Number(elapsedMs.toFixed(2));
  const geo=new THREE.PlaneGeometry(TILE*.92,TILE*.92);
  for(let i=0;i<results.length;i++){
   const risk=results[i].floodRisk;
@@ -5629,6 +5639,8 @@ $('#ai-benchmark-btn')?.addEventListener('click',()=>{
  playSfx('modal');
  const hw=detectHardwareProfile(renderer?.getContext());
  const res=runIntelBenchmark(4000);
+ lastMeasuredInferenceMs=Number((res.singleMs||0).toFixed(2));
+ syncAchievementTelemetry();
  openModal('⚡ INTEL ON-DEVICE AI BENCHMARK',`<p>Live neural network (6→8→2 MLP) benchmarked directly on your hardware:</p><p><b>Device:</b> ${hw.deviceLabel}</p><p><b>AI Runtime:</b> ${hw.aiRuntime}</p><p><b>Batch (4,000 tile inferences):</b> <b class="good">${res.singleMs} ms</b></p><p><b>Throughput:</b> <b class="good">${res.singleIps.toLocaleString('en-IN')} inferences/sec</b></p><p><b>WebGL Renderer:</b> ${hw.gpu}</p>`,[{label:'CLOSE',primary:true,run:()=>true}]);
 });
 
