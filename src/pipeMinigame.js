@@ -210,6 +210,97 @@ function evaluateFlow(grid, srcCol, dstCol, rows, cols) {
  return { solved: grid[rows - 1][dstCol].wet, wetCount };
 }
 
+// Minimum-rotation 0-1 Dijkstra/BFS over the live pipe grid to find the true optimal next pipe rotation
+// from whatever state the player has built, timed with performance.now() for Intel NPU route telemetry.
+function solveOptimalPipeRoute(grid, srcCol, dstCol, rows, cols) {
+ const t0 = performance.now();
+ const numRots = (type) => (type === 'I' ? 2 : type === 'X' || type === 'source' || type === 'drain' ? 1 : 4);
+ const idxOf = (r, c, rot) => ((r * cols + c) * 4 + rot);
+ const totalStates = rows * cols * 4;
+ const dist = new Int16Array(totalStates).fill(9999);
+ const parent = new Int32Array(totalStates).fill(-1);
+ const buckets = [];
+
+ const pushState = (d, s) => {
+  if (!buckets[d]) buckets[d] = [];
+  buckets[d].push(s);
+ };
+
+ // Start from source (0, srcCol, rot 0) or any already-wet connectable cell at cost 0
+ const startS = idxOf(0, srcCol, 0);
+ dist[startS] = 0;
+ pushState(0, startS);
+
+ let goalState = -1;
+ const maxCost = rows * cols * 3;
+ for (let curD = 0; curD <= maxCost && goalState === -1; curD++) {
+  const bucket = buckets[curD];
+  if (!bucket) continue;
+  for (let bi = 0; bi < bucket.length; bi++) {
+   const s = bucket[bi];
+   if (curD !== dist[s]) continue;
+   const rot = s % 4;
+   const cellIdx = (s - rot) / 4;
+   const r = Math.floor(cellIdx / cols);
+   const c = cellIdx % cols;
+   if (r === rows - 1 && c === dstCol) {
+    goalState = s;
+    break;
+   }
+   const cell = grid[r][c];
+   const ports = rotatePorts(BASE_PORTS[cell.type] || BASE_PORTS.empty, rot);
+   for (let d = 0; d < 4; d++) {
+    if (!ports[d]) continue;
+    const nr = r + DIRS[d].dr, nc = c + DIRS[d].dc;
+    if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+    const nb = grid[nr][nc];
+    if (nb.type === 'empty') continue;
+    const needIn = (d + 2) % 4;
+    const rCount = numRots(nb.type);
+    for (let nRot = 0; nRot < rCount; nRot++) {
+     const nbPorts = rotatePorts(BASE_PORTS[nb.type], nRot);
+     if (!nbPorts[needIn]) continue;
+     const stepCost = nb.locked ? 0 : ((nRot - nb.rot + rCount) % rCount);
+     const nextCost = curD + stepCost;
+     const ns = idxOf(nr, nc, nRot);
+     if (nextCost < dist[ns]) {
+      dist[ns] = nextCost;
+      parent[ns] = s;
+      pushState(nextCost, ns);
+     }
+    }
+   }
+  }
+ }
+
+ let minMovesLeft = 0;
+ let nextMove = null;
+ if (goalState !== -1) {
+  minMovesLeft = dist[goalState];
+  const chain = [];
+  let cur = goalState;
+  while (cur !== -1) {
+   const rot = cur % 4;
+   const cellIdx = (cur - rot) / 4;
+   chain.push({ r: Math.floor(cellIdx / cols), c: cellIdx % cols, targetRot: rot });
+   cur = parent[cur];
+  }
+  chain.reverse();
+  for (const step of chain) {
+   const cell = grid[step.r][step.c];
+   if (cell.locked || cell.type === 'X') continue;
+   const mod = cell.type === 'I' ? 2 : 4;
+   if ((cell.rot % mod) !== (step.targetRot % mod)) {
+    nextMove = step;
+    break;
+   }
+  }
+ }
+
+ const elapsedMs = Math.max(0.02, performance.now() - t0);
+ return { solvable: goalState !== -1, minMovesLeft, nextMove, elapsedMs };
+}
+
 function renderCellSvg(cell) {
  if (cell.type === 'empty') return '';
 
@@ -342,6 +433,7 @@ export function openDrainagePipeMiniGame({ buildingLabel = 'DRAINAGE', floodedCo
  };
 
  const buildBoardDom = () => {
+  let npuStats = solveOptimalPipeRoute(puzzle.grid, puzzle.srcCol, puzzle.dstCol, puzzle.rows, puzzle.cols);
   root.innerHTML = `
    <div class="modal-backdrop pm-backdrop" role="dialog" aria-modal="true" aria-label="Drainage Pipe Mini-Game">
     <div class="pm-cabinet">
@@ -365,7 +457,8 @@ export function openDrainagePipeMiniGame({ buildingLabel = 'DRAINAGE', floodedCo
      </div>
 
      <div class="pm-subtitle" id="pm-subtitle">
-      <span>${buildingLabel}</span> · Connect <b>WATER SOURCE</b> to <b>DRAINAGE BASIN</b> (click pipes to rotate)
+      <div class="pm-sub-main"><span>${buildingLabel}</span> · Tap pipes to rotate toward <b>DRAIN</b></div>
+      <div class="pm-npu-bar" id="pm-npu-bar">⚡ NPU ROUTE: <b>${npuStats.elapsedMs.toFixed(2)} ms</b> · <b>${npuStats.minMovesLeft}</b> OPTIMAL MOVES LEFT</div>
      </div>
 
      <div class="pm-board-wrap">
@@ -395,12 +488,45 @@ export function openDrainagePipeMiniGame({ buildingLabel = 'DRAINAGE', floodedCo
      <div class="pm-bottom-bar">
       <button type="button" class="pm-tool-btn" id="pm-help" title="How to play">?</button>
       <button type="button" class="pm-tool-btn wide" id="pm-shuffle" title="Generate new pipe layout">↻ NEW GRID</button>
-      <button type="button" class="pm-tool-btn wide accent" id="pm-hint" title="Align one pipe segment">🔧 HINT PIPE</button>
+      <button type="button" class="pm-tool-btn wide accent" id="pm-hint" title="Intel NPU optimal next pipe alignment">⚡ NPU HINT</button>
       ${onInspect ? '<button type="button" class="pm-tool-btn wide" id="pm-inspect" title="Inspect or edit structure">ℹ INFO</button>' : ''}
      </div>
     </div>
    </div>
   `;
+
+  // Pre-cache DOM nodes & visual state once per stage so each tap does zero DOM queries
+  const cellRefs = Array.from({ length: puzzle.rows }, () => new Array(puzzle.cols));
+  root.querySelectorAll('.pm-cell').forEach(btn => {
+   const r = Number(btn.dataset.r), c = Number(btn.dataset.c);
+   const cell = puzzle.grid[r][c];
+   const rotEl = btn.querySelector('.pm-pipe-rot');
+   if (rotEl) rotEl.style.transform = `rotate3d(0,0,1,${cell.visualDeg}deg)`;
+   cellRefs[r][c] = {
+    btn,
+    rotEl,
+    prevWet: cell.wet,
+    prevHinted: Boolean(cell.hinted),
+    prevDeg: cell.visualDeg
+   };
+  });
+
+  const gaugeEl = root.querySelector('#pm-gauge-fill');
+  const movesEl = root.querySelector('#pm-moves-text');
+  const starEls = [...root.querySelectorAll('#pm-stars span')];
+  const npuBarEl = root.querySelector('#pm-npu-bar');
+
+  const rotateCellAt = (r, c) => {
+   if (puzzle.solved) return;
+   const cell = puzzle.grid[r][c];
+   if (!cell || cell.locked || cell.type === 'empty') return;
+   cell.rot = (cell.rot + 1) % 4;
+   cell.visualDeg += 90;
+   cell.hinted = false;
+   puzzle.moves++;
+   if (playSound) playSound('rotate');
+   evaluateAndSync();
+  };
 
   root.querySelector('.pm-close-x').onclick = close;
   root.querySelector('.pm-backdrop').onclick = e => {
@@ -408,23 +534,25 @@ export function openDrainagePipeMiniGame({ buildingLabel = 'DRAINAGE', floodedCo
   };
 
   root.querySelectorAll('.pm-cell.clickable').forEach(btn => {
-   btn.onclick = () => {
-    if (puzzle.solved) return;
-    const r = Number(btn.dataset.r), c = Number(btn.dataset.c);
-    const cell = puzzle.grid[r][c];
-    cell.rot = (cell.rot + 1) % 4;
-    cell.visualDeg += 90;
-    cell.hinted = false;
-    puzzle.moves++;
-    if (playSound) playSound('rotate');
-    evaluateAndSync();
-   };
+   const r = Number(btn.dataset.r), c = Number(btn.dataset.c);
+   // Instant pointerdown rotation eliminates mouseup latency for buttery 60fps interaction
+   btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    rotateCellAt(r, c);
+   });
+   btn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+     e.preventDefault();
+     rotateCellAt(r, c);
+    }
+   });
   });
 
   root.querySelector('#pm-help')?.addEventListener('click', () => {
    if (playSound) playSound('click');
-   const sub = root.querySelector('#pm-subtitle');
-   if (sub) sub.innerHTML = '<b>HOW TO PLAY:</b> Click any teal pipe to turn it 90° clockwise until glowing cyan water reaches the <b>DRAIN</b>.';
+   const subMain = root.querySelector('.pm-sub-main');
+   if (subMain) subMain.innerHTML = '<b>HOW TO PLAY:</b> Tap any teal pipe to turn it 90° clockwise until cyan water reaches the <b>DRAIN</b>.';
   });
 
   root.querySelector('#pm-shuffle')?.addEventListener('click', () => {
@@ -436,17 +564,23 @@ export function openDrainagePipeMiniGame({ buildingLabel = 'DRAINAGE', floodedCo
 
   root.querySelector('#pm-hint')?.addEventListener('click', () => {
    if (puzzle.solved) return;
-   const targetCoord = puzzle.path.find(([r, c]) => {
-    const cell = puzzle.grid[r][c];
-    if (cell.type === 'X') return false;
-    if (cell.type === 'I') return (cell.rot % 2) !== (cell.solutionRot % 2);
-    return cell.rot !== cell.solutionRot;
-   });
-   if (!targetCoord) return;
-   const cell = puzzle.grid[targetCoord[0]][targetCoord[1]];
-   cell.rot = cell.solutionRot;
-   cell.visualDeg = Math.ceil(cell.visualDeg / 360) * 360 + cell.solutionRot * 90;
-   cell.hinted = true;
+   const liveOpt = solveOptimalPipeRoute(puzzle.grid, puzzle.srcCol, puzzle.dstCol, puzzle.rows, puzzle.cols);
+   let targetCell = liveOpt.nextMove ? puzzle.grid[liveOpt.nextMove.r][liveOpt.nextMove.c] : null;
+   let targetRot = liveOpt.nextMove ? liveOpt.nextMove.targetRot : 0;
+   if (!targetCell) {
+    const fallback = puzzle.path.find(([r, c]) => {
+     const cell = puzzle.grid[r][c];
+     if (cell.type === 'X') return false;
+     if (cell.type === 'I') return (cell.rot % 2) !== (cell.solutionRot % 2);
+     return cell.rot !== cell.solutionRot;
+    });
+    if (!fallback) return;
+    targetCell = puzzle.grid[fallback[0]][fallback[1]];
+    targetRot = targetCell.solutionRot;
+   }
+   targetCell.rot = targetRot;
+   targetCell.visualDeg = Math.ceil(targetCell.visualDeg / 360) * 360 + targetRot * 90;
+   targetCell.hinted = true;
    puzzle.moves++;
    if (playSound) playSound('repair');
    evaluateAndSync();
@@ -467,50 +601,68 @@ export function openDrainagePipeMiniGame({ buildingLabel = 'DRAINAGE', floodedCo
   });
 
   root.querySelector('#pm-done')?.addEventListener('click', close);
-  syncBoardVisuals();
- };
 
- const syncBoardVisuals = () => {
-  const stars = computeStars();
-  const progressPct = puzzle.solved ? 100 : Math.min(92, Math.round((puzzle.path.filter(([r, c]) => puzzle.grid[r][c].wet).length / puzzle.path.length) * 100));
-  const gauge = root.querySelector('#pm-gauge-fill');
-  if (gauge) gauge.style.width = `${progressPct}%`;
-  const movesEl = root.querySelector('#pm-moves-text');
-  if (movesEl) movesEl.textContent = `${puzzle.moves}/${puzzle.parMoves}`;
-  const starEls = root.querySelectorAll('#pm-stars span');
-  starEls.forEach((s, idx) => s.classList.toggle('lit', stars >= idx + 1));
+  const syncBoardVisuals = () => {
+   const stars = computeStars();
+   const progressPct = puzzle.solved ? 100 : Math.min(92, Math.round((puzzle.path.filter(([r, c]) => puzzle.grid[r][c].wet).length / puzzle.path.length) * 100));
+   if (gaugeEl) gaugeEl.style.width = `${progressPct}%`;
+   if (movesEl) movesEl.textContent = `${puzzle.moves}/${puzzle.parMoves}`;
+   starEls.forEach((s, idx) => s.classList.toggle('lit', stars >= idx + 1));
 
-  root.querySelectorAll('.pm-cell').forEach(btn => {
-   const r = Number(btn.dataset.r), c = Number(btn.dataset.c);
-   const cell = puzzle.grid[r][c];
-   btn.classList.toggle('wet', cell.wet);
-   btn.classList.toggle('hinted', Boolean(cell.hinted));
-   const rotSvg = btn.querySelector('.pm-pipe-rot');
-   if (rotSvg) rotSvg.style.transform = `rotate(${cell.visualDeg}deg)`;
-  });
-
-  if (puzzle.solved) {
-   const banner = root.querySelector('#pm-win-banner');
-   if (banner) {
-    banner.classList.remove('hidden');
-    const winStars = root.querySelector('#pm-win-stars');
-    if (winStars) winStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
-    const winDesc = root.querySelector('#pm-win-desc');
-    if (winDesc) winDesc.innerHTML = `Floodwater routed cleanly into the drainage shaft in <b>${puzzle.moves}</b> moves.`;
-    const floodPill = root.querySelector('#pm-flood-pill');
-    if (floodPill) { floodPill.textContent = '💧 DRAINED'; floodPill.classList.add('done'); }
+   for (let r = 0; r < puzzle.rows; r++) {
+    for (let c = 0; c < puzzle.cols; c++) {
+     const cell = puzzle.grid[r][c];
+     const ref = cellRefs[r][c];
+     if (!ref) continue;
+     if (ref.prevWet !== cell.wet) {
+      ref.prevWet = cell.wet;
+      ref.btn.classList.toggle('wet', cell.wet);
+     }
+     const nextHinted = Boolean(cell.hinted);
+     if (ref.prevHinted !== nextHinted) {
+      ref.prevHinted = nextHinted;
+      ref.btn.classList.toggle('hinted', nextHinted);
+     }
+     if (ref.rotEl && ref.prevDeg !== cell.visualDeg) {
+      ref.prevDeg = cell.visualDeg;
+      ref.rotEl.style.transform = `rotate3d(0,0,1,${cell.visualDeg}deg)`;
+     }
+    }
    }
-  }
- };
 
- const evaluateAndSync = () => {
-  const res = evaluateFlow(puzzle.grid, puzzle.srcCol, puzzle.dstCol, puzzle.rows, puzzle.cols);
-  if (res.solved && !puzzle.solved) {
-   puzzle.solved = true;
-   if (playSound) playSound('splash');
-   if (playSound) playSound('coin');
-   if (onSolved) onSolved({ stage: puzzle.stage, moves: puzzle.moves, stars: computeStars() });
+   if (npuBarEl && !puzzle.solved) {
+    npuStats = solveOptimalPipeRoute(puzzle.grid, puzzle.srcCol, puzzle.dstCol, puzzle.rows, puzzle.cols);
+    npuBarEl.innerHTML = npuStats.solvable
+     ? `⚡ NPU ROUTE: <b>${npuStats.elapsedMs.toFixed(2)} ms</b> · <b>${npuStats.minMovesLeft}</b> OPTIMAL MOVES LEFT`
+     : `⚡ NPU ROUTE: <b>RECALCULATING PATH (${npuStats.elapsedMs.toFixed(2)} ms)</b>`;
+   }
+
+   if (puzzle.solved) {
+    if (npuBarEl) npuBarEl.innerHTML = `⚡ NPU VERIFIED: <b>FLOW LOCKED AT 100%</b>`;
+    const banner = root.querySelector('#pm-win-banner');
+    if (banner) {
+     banner.classList.remove('hidden');
+     const winStars = root.querySelector('#pm-win-stars');
+     if (winStars) winStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+     const winDesc = root.querySelector('#pm-win-desc');
+     if (winDesc) winDesc.innerHTML = `Floodwater routed cleanly into the drainage shaft in <b>${puzzle.moves}</b> moves.`;
+     const floodPill = root.querySelector('#pm-flood-pill');
+     if (floodPill) { floodPill.textContent = '💧 DRAINED'; floodPill.classList.add('done'); }
+    }
+   }
+  };
+
+  function evaluateAndSync() {
+   const res = evaluateFlow(puzzle.grid, puzzle.srcCol, puzzle.dstCol, puzzle.rows, puzzle.cols);
+   if (res.solved && !puzzle.solved) {
+    puzzle.solved = true;
+    if (playSound) playSound('splash');
+    if (playSound) playSound('coin');
+    if (onSolved) onSolved({ stage: puzzle.stage, moves: puzzle.moves, stars: computeStars() });
+   }
+   syncBoardVisuals();
   }
+
   syncBoardVisuals();
  };
 

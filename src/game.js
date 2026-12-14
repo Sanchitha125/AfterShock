@@ -26,7 +26,15 @@ import {
  downloadDataUrlAsPng,
 } from './cityBlueprintStorage.js';
 import { showSavedCitiesGalleryModal } from './savedCitiesGalleryModal.js';
-import { detectHardwareProfile, runBatchInference, runIntelBenchmark } from './intelAiEngine.js';
+import {
+ detectHardwareProfile,
+ runBatchInference,
+ runBatchInferenceWorker,
+ probeIntelNpuCapabilities,
+ createIntelFrameOptimizer,
+ runIntelBenchmark,
+ runIntelWorkerBenchmark
+} from './intelAiEngine.js';
 import { launchIntroComicStory } from './storyComic.js';
 import { launchGameBasicsTutorial, notifyGameTutorial } from './tutorialCoach.js';
 import { showPostTutorialHighlight, HIGHLIGHT_DURATION_MS } from './postTutorialHighlight.js';
@@ -290,7 +298,7 @@ async function loadRoadPart(partName='Road_Straight'){
  const scale=roadKitTileScale;
  part.scale.setScalar(scale);
  part.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
- part.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});
+ part.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true}});
  const wrapper=new THREE.Group();
  wrapper.add(part);
  roadPartCache.set(partName,wrapper);
@@ -368,7 +376,7 @@ function normalizeCatalogModel(source,modelPath=''){
  }
  model.scale.set(sx,sy,sz);
  model.position.set(-center.x*sx,-bounds.min.y*sy,-center.z*sz);
- model.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});
+ model.traverse(o=>{if(o.isMesh){const mb=new THREE.Box3().setFromObject(o);o.castShadow=(mb.max.y-mb.min.y)>.08;o.receiveShadow=true}});
  registerModelNightGlow(model,modelPath);
  return model;
 }
@@ -941,7 +949,23 @@ function clampCameraBounds(){
   camera.position.z+=dz;
  }
 }
-function initScene(){const canvas=$('#game-canvas');scene=new THREE.Scene();scene.background=new THREE.Color('#c7dbd6');scene.fog=new THREE.Fog('#c7dbd6',28,60);camera=new THREE.PerspectiveCamera(42,1,.1,130);camera.position.set(0,15.5,20.5);renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;hemiLight=new THREE.HemisphereLight('#fff8eb','#6d6b52',1.85);scene.add(hemiLight);sunLight=new THREE.DirectionalLight('#fff2d5',2.45);sunLight.position.set(-9,18,10);sunLight.castShadow=true;sunLight.shadow.mapSize.set(2048,2048);sunLight.shadow.camera.left=-24;sunLight.shadow.camera.right=24;sunLight.shadow.camera.top=24;sunLight.shadow.camera.bottom=-24;sunLight.shadow.camera.near=1;sunLight.shadow.camera.far=58;sunLight.shadow.bias=-.00035;sunLight.shadow.normalBias=.024;scene.add(sunLight);fillLight=new THREE.DirectionalLight('#9dc2db',.55);fillLight.position.set(14,10,-12);scene.add(fillLight);controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,.5);controls.enableDamping=true;controls.dampingFactor=.06;controls.enablePan=true;controls.screenSpacePanning=false;controls.minAzimuthAngle=-Math.PI*.36;controls.maxAzimuthAngle=Math.PI*.36;controls.minPolarAngle=.24;controls.maxPolarAngle=Math.PI/2-.14;controls.minDistance=7;controls.maxDistance=32;controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN};controls.update();
+let intelHardware=null,intelOptimizer=null,intelNpuCaps=null,intelLastAppliedTier='';
+function applyIntelRenderTargets(force=false){
+ if(!renderer||!intelOptimizer)return;
+ const targets=intelOptimizer.getTargets();
+ if(!force&&targets.tier===intelLastAppliedTier)return;
+ intelLastAppliedTier=targets.tier;
+ renderer.setPixelRatio(targets.pixelRatio);
+ if(sunLight?.shadow&&sunLight.shadow.mapSize.x!==targets.shadowSize){
+  sunLight.shadow.mapSize.set(targets.shadowSize,targets.shadowSize);
+  if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null}
+ }
+ if($('#ai-hardware')&&intelHardware){
+  const capTag=intelNpuCaps?.webnnDevice&&intelNpuCaps.webnnDevice!=='none'?`WEBNN ${intelNpuCaps.webnnDevice}`:intelHardware.aiRuntime;
+  $('#ai-hardware').textContent=`${capTag} · ${targets.label}`;
+ }
+}
+function initScene(){const canvas=$('#game-canvas');scene=new THREE.Scene();scene.background=new THREE.Color('#c7dbd6');scene.fog=new THREE.Fog('#c7dbd6',28,60);camera=new THREE.PerspectiveCamera(42,1,.1,130);camera.position.set(0,15.5,20.5);renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});intelHardware=detectHardwareProfile(renderer.getContext());intelOptimizer=createIntelFrameOptimizer(intelHardware.isIntegratedIntel);const initTargets=intelOptimizer.getTargets();renderer.setPixelRatio(initTargets.pixelRatio);renderer.shadowMap.enabled=true;renderer.shadowMap.type=intelHardware.isIntegratedIntel?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;hemiLight=new THREE.HemisphereLight('#fff8eb','#6d6b52',1.85);scene.add(hemiLight);sunLight=new THREE.DirectionalLight('#fff2d5',2.45);sunLight.position.set(-9,18,10);sunLight.castShadow=true;sunLight.shadow.mapSize.set(initTargets.shadowSize,initTargets.shadowSize);sunLight.shadow.camera.left=-24;sunLight.shadow.camera.right=24;sunLight.shadow.camera.top=24;sunLight.shadow.camera.bottom=-24;sunLight.shadow.camera.near=1;sunLight.shadow.camera.far=58;sunLight.shadow.bias=-.00035;sunLight.shadow.normalBias=.024;scene.add(sunLight);intelLastAppliedTier=initTargets.tier;probeIntelNpuCapabilities().then(c=>{intelNpuCaps=c;applyIntelRenderTargets(true)});fillLight=new THREE.DirectionalLight('#9dc2db',.55);fillLight.position.set(14,10,-12);scene.add(fillLight);controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,.5);controls.enableDamping=true;controls.dampingFactor=.06;controls.enablePan=true;controls.screenSpacePanning=false;controls.minAzimuthAngle=-Math.PI*.36;controls.maxAzimuthAngle=Math.PI*.36;controls.minPolarAngle=.24;controls.maxPolarAngle=Math.PI/2-.14;controls.minDistance=7;controls.maxDistance=32;controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN};controls.update();
 const resize=()=>{const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};new ResizeObserver(resize).observe(canvas);resize();raycaster=new THREE.Raycaster();mouse=new THREE.Vector2();createWorld();updateDayNightLighting();
  let pointerStart=null,pointerMoved=false;
  renderer.domElement.addEventListener('pointerdown',e=>{pointerStart={x:e.clientX,y:e.clientY};pointerMoved=false});
@@ -4552,10 +4576,71 @@ function toast(msg,duration=2600,isBad=false){const t=$('#toast');t.textContent=
 let housePreviewRenderers=[];
 let modelPreviewRenderers=[];
 let modelPreviewVersion=0;
+const modelThumbCache=new Map();
+function drawCachedThumb(canvas,thumbUrl){
+ return new Promise(resolve=>{
+  const img=new Image();
+  img.onload=()=>{const ctx=canvas.getContext('2d');canvas.width=180;canvas.height=118;if(ctx)ctx.drawImage(img,0,0,180,118);resolve()};
+  img.onerror=()=>resolve();
+  img.src=thumbUrl;
+ });
+}
 function clearHousePreviews(){housePreviewRenderers.forEach(renderer=>renderer.dispose());housePreviewRenderers=[]}
 function clearModelPreviews(){modelPreviewVersion++;modelPreviewRenderers.forEach(renderer=>renderer.dispose());modelPreviewRenderers=[]}
-function renderHousePreviews(){clearHousePreviews();document.querySelectorAll('.house-preview').forEach(canvas=>{const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(150,106,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;const scene=new THREE.Scene();scene.background=new THREE.Color('#102a35');scene.add(new THREE.HemisphereLight('#e9ffff','#547c68',2));const light=new THREE.DirectionalLight('#fff2d5',2.2);light.position.set(-3,5,4);scene.add(light);const model=makeBuilding('home',0,0,canvas.dataset.variant);scene.add(model);const camera=new THREE.PerspectiveCamera(34,150/106,.1,30);camera.position.set(2.4,2.1,3.2);camera.lookAt(0,.55,0);renderer.render(scene,camera);housePreviewRenderers.push(renderer)})}
-function renderModelPreviews(selector='.model-preview'){clearModelPreviews();const canvases=[...document.querySelectorAll(selector)];if(!canvases.length)return;const host=document.createElement('canvas');host.width=360;host.height=236;const renderer=new THREE.WebGLRenderer({canvas:host,antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(1);renderer.setSize(360,236,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;modelPreviewRenderers.push(renderer);const previewScene=new THREE.Scene();previewScene.background=new THREE.Color('#102735');previewScene.add(new THREE.HemisphereLight('#eaffff','#547c68',2.2));const light=new THREE.DirectionalLight('#fff2d5',2.4);light.position.set(-3,5,4);previewScene.add(light);const previewCamera=new THREE.PerspectiveCamera(34,360/236,.1,30);previewCamera.position.set(1.6,1.65,1.9);previewCamera.lookAt(0,.05,0);const defaultCameraPos=new THREE.Vector3(2.5,2.15,3.3),defaultLookAt=new THREE.Vector3(0,.38,0);const version=modelPreviewVersion;const queue=async()=>{for(const canvas of canvases){if(version!==modelPreviewVersion||!canvas.isConnected)break;const model=canvas.dataset.roadPart?await loadRoadPart(canvas.dataset.roadPart):await loadCatalogModel(canvas.dataset.modelPath);if(version!==modelPreviewVersion||!canvas.isConnected)break;if(model){if(canvas.dataset.roadPart){previewCamera.position.set(1.35,1.45,1.55);previewCamera.lookAt(0,.02,0)}else{previewCamera.position.copy(defaultCameraPos);previewCamera.lookAt(defaultLookAt)}previewScene.clear();previewScene.background=new THREE.Color('#102735');previewScene.add(new THREE.HemisphereLight('#eaffff','#547c68',2.2));previewScene.add(light);previewScene.add(model.clone(true));renderer.render(previewScene,previewCamera);const context=canvas.getContext('2d');canvas.width=180;canvas.height=118;if(context)context.drawImage(host,0,0,canvas.width,canvas.height)}}};queue()}
+function renderHousePreviews(){clearHousePreviews();renderModelPreviews('.house-preview')}
+function renderModelPreviews(selector='.model-preview'){
+ clearModelPreviews();
+ const canvases=[...document.querySelectorAll(selector)];
+ if(!canvases.length)return;
+ const version=modelPreviewVersion;
+ const uncached=[];
+ canvases.forEach(canvas=>{
+  const thumbKey=canvas.dataset.roadPart?`road:${canvas.dataset.roadPart}`:canvas.dataset.modelPath?`path:${canvas.dataset.modelPath}`:`home:${canvas.dataset.variant||'small'}`;
+  const hit=modelThumbCache.get(thumbKey);
+  if(hit)drawCachedThumb(canvas,hit);
+  else uncached.push({canvas,thumbKey});
+ });
+ if(!uncached.length)return;
+ const host=document.createElement('canvas');host.width=280;host.height=184;
+ const prevRenderer=new THREE.WebGLRenderer({canvas:host,antialias:false,alpha:false,powerPreference:'high-performance'});
+ prevRenderer.setPixelRatio(1);prevRenderer.setSize(280,184,false);prevRenderer.shadowMap.enabled=false;
+ prevRenderer.outputColorSpace=THREE.SRGBColorSpace;prevRenderer.toneMapping=THREE.ACESFilmicToneMapping;prevRenderer.toneMappingExposure=1.08;
+ modelPreviewRenderers.push(prevRenderer);
+ const previewScene=new THREE.Scene();previewScene.background=new THREE.Color('#102735');
+ const hemi=new THREE.HemisphereLight('#eaffff','#547c68',2.25);previewScene.add(hemi);
+ const light=new THREE.DirectionalLight('#fff2d5',2.35);light.position.set(-3,5,4);previewScene.add(light);
+ const previewCamera=new THREE.PerspectiveCamera(34,280/184,.1,30);
+ const defaultCameraPos=new THREE.Vector3(2.5,2.15,3.3),defaultLookAt=new THREE.Vector3(0,.38,0);
+ const queue=async()=>{
+  let renderedInBatch=0;
+  for(const {canvas,thumbKey} of uncached){
+   if(version!==modelPreviewVersion||!canvas.isConnected)break;
+   const model=canvas.dataset.roadPart
+    ?await loadRoadPart(canvas.dataset.roadPart)
+    :canvas.dataset.modelPath
+     ?await loadCatalogModel(canvas.dataset.modelPath)
+     :makeBuilding('home',0,0,canvas.dataset.variant);
+   if(version!==modelPreviewVersion||!canvas.isConnected)break;
+   if(model){
+    if(canvas.dataset.roadPart){previewCamera.position.set(1.35,1.45,1.55);previewCamera.lookAt(0,.02,0)}
+    else{previewCamera.position.copy(defaultCameraPos);previewCamera.lookAt(defaultLookAt)}
+    previewScene.clear();previewScene.background=new THREE.Color('#102735');previewScene.add(hemi);previewScene.add(light);
+    const clone=model.clone(true);
+    previewScene.add(clone);
+    prevRenderer.render(previewScene,previewCamera);
+    const ctx=canvas.getContext('2d');canvas.width=180;canvas.height=118;
+    if(ctx)ctx.drawImage(host,0,0,180,118);
+    try{modelThumbCache.set(thumbKey,host.toDataURL('image/webp',0.86))}catch{}
+   }
+   renderedInBatch++;
+   if(renderedInBatch%2===0)await new Promise(r=>requestAnimationFrame(r));
+  }
+  prevRenderer.dispose();
+  const idx=modelPreviewRenderers.indexOf(prevRenderer);
+  if(idx!==-1)modelPreviewRenderers.splice(idx,1);
+ };
+ queue();
+}
 
 function showHousePicker(){const cards=Object.entries(houseTypes).map(([id,house])=>`<button class="house-choice" data-house="${id}"><canvas class="house-preview" data-model-path="${HOUSE_MODELS[id]}" aria-label="3D preview of ${house.name}"></canvas><span class="house-choice-info"><b>${house.name}</b><small>${house.desc}</small><strong>₹ ${house.cost.toLocaleString('en-IN')}</strong></span></button>`).join('');openModal('CHOOSE A HOUSE','<p>Select a house model to place in your city.</p><div class="house-picker">'+cards+'</div>',[{label:'CANCEL'}]);renderModelPreviews('.house-preview');$('#modal-root').querySelectorAll('[data-house]').forEach(button=>button.onclick=()=>{state.homeVariant=button.dataset.house;state.selected='home';state.buildingRotation=0;setEditAction('add');closeModal();const choice=houseTypes[state.homeVariant];$$('.tool-card').forEach(card=>card.classList.toggle('selected',card.dataset.tool==='home'));updateModeUI();updatePlacementGhost(hoverTile);notifyGameTutorial('select-home');toast(`${choice.name} selected · ₹${choice.cost.toLocaleString('en-IN')}`)})}
 
@@ -5470,13 +5555,19 @@ function tickGameClock(now){
  updateDayNightLighting(now);
 }
 
-let fpsFrames=0,fpsLast=performance.now(),hardwarePopulated=false;
-let aiVisionEnabled=false,aiVisionGroup=null;
-function updateAiVisionOverlay(silent=false){
+let fpsFrames=0,fpsLast=performance.now(),lastFrameTick=performance.now(),hardwarePopulated=false;
+let aiVisionEnabled=false,aiVisionGroup=null,aiVisionVersion=0;
+const aiVisionGeo=new THREE.PlaneGeometry(TILE*.92,TILE*.92);
+const aiVisionMats={
+ high:new THREE.MeshBasicMaterial({color:'#ff4d5a',transparent:true,opacity:.48,side:THREE.DoubleSide,depthWrite:false}),
+ med:new THREE.MeshBasicMaterial({color:'#ffbe42',transparent:true,opacity:.48,side:THREE.DoubleSide,depthWrite:false}),
+ low:new THREE.MeshBasicMaterial({color:'#3de8a5',transparent:true,opacity:.48,side:THREE.DoubleSide,depthWrite:false})
+};
+async function updateAiVisionOverlay(silent=false){
  if(!scene)return;
- if(!aiVisionEnabled){if(aiVisionGroup){scene.remove(aiVisionGroup);aiVisionGroup=null}return}
+ if(!aiVisionEnabled){aiVisionVersion++;if(aiVisionGroup){scene.remove(aiVisionGroup);aiVisionGroup=null}return}
  if(!aiVisionGroup){aiVisionGroup=new THREE.Group();scene.add(aiVisionGroup)}
- aiVisionGroup.clear();
+ const reqVer=++aiVisionVersion;
  const rainVal=state.rainLevel==='heavy'?1:state.rainLevel==='medium'?.65:state.rainLevel==='light'?.35:.15;
  let wasteHubs=0,totalBuildings=0;
  state.buildings.forEach(b=>{totalBuildings++;if(b.id==='waste')wasteHubs++});
@@ -5503,26 +5594,26 @@ function updateAiVisionOverlay(silent=false){
   }
  }
  if(!batch.length)return;
- const {results,elapsedMs,ips}=runBatchInference(batch);
+ const {results,elapsedMs,ips,offloaded}=await runBatchInferenceWorker(batch);
+ if(reqVer!==aiVisionVersion||!aiVisionEnabled||!aiVisionGroup)return;
+ aiVisionGroup.clear();
  lastMeasuredInferenceMs=Number(elapsedMs.toFixed(2));
- const geo=new THREE.PlaneGeometry(TILE*.92,TILE*.92);
  for(let i=0;i<results.length;i++){
   const risk=results[i].floodRisk;
-  const color=risk>.68?'#ff4d5a':risk>.42?'#ffbe42':'#3de8a5';
-  const matMesh=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.48,side:THREE.DoubleSide,depthWrite:false});
-  const m=new THREE.Mesh(geo,matMesh);
+  const matMesh=risk>.68?aiVisionMats.high:risk>.42?aiVisionMats.med:aiVisionMats.low;
+  const m=new THREE.Mesh(aiVisionGeo,matMesh);
   m.rotation.x=-Math.PI/2;
   m.position.set(tiles[i].x,tiles[i].y,tiles[i].z);
   aiVisionGroup.add(m);
  }
- if(!silent)toast(`AI Digital Twin: ${results.length} tiles inferred in ${elapsedMs.toFixed(2)} ms (${ips.toLocaleString('en-IN')} inf/s)`,3200);
+ if(!silent)toast(`AI Digital Twin (${offloaded?'Worker Thread':'On-Device'}): ${results.length} tiles in ${elapsedMs.toFixed(2)} ms (${ips.toLocaleString('en-IN')} inf/s)`,3200);
 }
-function animate(){requestAnimationFrame(animate);const now=performance.now();fpsFrames++;if(now-fpsLast>=500){const fps=Math.round((fpsFrames*1000)/(now-fpsLast));const fpsEl=$('#fps');if(fpsEl)fpsEl.textContent=String(fps);fpsFrames=0;fpsLast=now}if(!hardwarePopulated&&renderer){hardwarePopulated=true;const hw=detectHardwareProfile(renderer.getContext());if($('#device-label'))$('#device-label').textContent=hw.deviceLabel;if($('#ai-hardware'))$('#ai-hardware').textContent=hw.aiRuntime}updateVaporCoins(now);updateAmbientAudio(now);if(!state.simulationPaused){const simNow=now-simPausedAccumMs;updateOceanWaves(simNow);updateMeteorEvent(now);updateCelebration(now);if(celebrationState||meteorEvent)updateDayNightLighting(now);updateActiveDisaster(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now)}if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
+function animate(){requestAnimationFrame(animate);const now=performance.now();const frameDt=now-lastFrameTick;lastFrameTick=now;intelOptimizer?.recordFrame(frameDt,now);fpsFrames++;if(now-fpsLast>=500){const fps=Math.round((fpsFrames*1000)/(now-fpsLast));const fpsEl=$('#fps');if(fpsEl)fpsEl.textContent=String(fps);applyIntelRenderTargets(false);fpsFrames=0;fpsLast=now}if(!hardwarePopulated&&renderer){hardwarePopulated=true;const hw=intelHardware||detectHardwareProfile(renderer.getContext());if($('#device-label'))$('#device-label').textContent=hw.deviceLabel;applyIntelRenderTargets(true)}updateVaporCoins(now);updateAmbientAudio(now);if(!state.simulationPaused){const simNow=now-simPausedAccumMs;updateOceanWaves(simNow);updateMeteorEvent(now);updateCelebration(now);if(celebrationState||meteorEvent)updateDayNightLighting(now);updateActiveDisaster(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now)}if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
 
 function setIntroProgress(value,status){const percent=Math.round(value);$('#loading-percent').textContent=`${percent}%`;$('#loading-status').textContent=status;$('#loading-bar').style.width=`${percent}%`}
 
 function unlockCampaignAudio(){ensureAudioEngine();updateMuteUI()}
-function showGame(starter=true){meteorEvent=null;celebrationState=null;$('#event-banner')?.classList.add('hidden');$('#intro').classList.add('hidden');$('#intro').classList.remove('setup-mode');$('#login').classList.add('hidden');$('#game').classList.remove('hidden');unlockCampaignAudio();loadCatalogModels();if(starter){applyLevelPreset(getSelectedLevel().id,0);state.campaignEnded=false;state.residents=0;state.visitors=0;state.population=0;state.peakPopulation=0;state.deaths=0;state.survived=0;state.lastEvaluation=null;state.disasters=0;state.tutorialRewardGranted=false;state.rainMode='auto';state.rainLevel='clear';rainPhaseTimer=0;rainSeqIdx=0;initStarterLeveledTiles()}else updateHudLevelBadge();initScene();lastCampaignFrame=performance.now();lastCycleFrame=lastCampaignFrame;lastCampaignDisplay=-1;if(starter)addStarterCity();addPopulationUI();$('#hud-city').textContent=state.city.toUpperCase();$('#hud-commander').textContent=`COMMANDER ${state.player.toUpperCase()}`;renderTools();updateModeUI();updateDayNightLighting(lastCampaignFrame,true);updateUI();}
+function showGame(starter=true){meteorEvent=null;celebrationState=null;$('#event-banner')?.classList.add('hidden');$('#intro').classList.add('hidden');$('#intro').classList.remove('setup-mode');$('#login').classList.add('hidden');$('#game').classList.remove('hidden');unlockCampaignAudio();loadCatalogModels();setTimeout(()=>{loadRoadPart('Road_Straight');loadCatalogModel(STRUCTURE_MODELS.intel);loadCatalogModel(HOUSE_MODELS.small);},650);if(starter){applyLevelPreset(getSelectedLevel().id,0);state.campaignEnded=false;state.residents=0;state.visitors=0;state.population=0;state.peakPopulation=0;state.deaths=0;state.survived=0;state.lastEvaluation=null;state.disasters=0;state.tutorialRewardGranted=false;state.rainMode='auto';state.rainLevel='clear';rainPhaseTimer=0;rainSeqIdx=0;initStarterLeveledTiles()}else updateHudLevelBadge();initScene();lastCampaignFrame=performance.now();lastCycleFrame=lastCampaignFrame;lastCampaignDisplay=-1;if(starter)addStarterCity();addPopulationUI();$('#hud-city').textContent=state.city.toUpperCase();$('#hud-commander').textContent=`COMMANDER ${state.player.toUpperCase()}`;renderTools();updateModeUI();updateDayNightLighting(lastCampaignFrame,true);updateUI();}
 
 window.addEventListener('pointerdown',()=>ensureAudioEngine(),{once:true});
 updateMuteUI();
@@ -5652,13 +5743,38 @@ $('#dev-fund-add')?.addEventListener('click',()=>{
  openIntelGrantMiniGame(amt,`CUSTOM GRANT: Beat this 1-minute challenge to earn ₹${amt.toLocaleString('en-IN')}!`);
 });
 $('#ai-vision-btn')?.addEventListener('click',()=>{aiVisionEnabled=!aiVisionEnabled;$('#ai-vision-btn')?.classList.toggle('active',aiVisionEnabled);updateAiVisionOverlay()});
-$('#ai-benchmark-btn')?.addEventListener('click',()=>{
+$('#ai-benchmark-btn')?.addEventListener('click',async()=>{
  playSfx('modal');
- const hw=detectHardwareProfile(renderer?.getContext());
+ const hw=intelHardware||detectHardwareProfile(renderer?.getContext());
  const res=runIntelBenchmark(4000);
- lastMeasuredInferenceMs=Number((res.singleMs||0).toFixed(2));
+ const workerRes=await runIntelWorkerBenchmark(4000);
+ const caps=intelNpuCaps||(await probeIntelNpuCapabilities());
+ const opt=intelOptimizer?.getTelemetry()||{emaFrameMs:16.7,p95FrameMs:16.7,tier:'balanced',mode:'auto'};
+ const targets=intelOptimizer?.getTargets()||{label:'INTEL BALANCED',pixelRatio:1.35,shadowSize:1024};
+ const rInfo=renderer?.info?.render||{calls:0,triangles:0};
+ lastMeasuredInferenceMs=Number((workerRes?.workerMs??res.singleMs??0).toFixed(2));
  syncAchievementTelemetry();
- openModal('⚡ INTEL ON-DEVICE AI BENCHMARK',`<p>Live neural network (6→8→2 MLP) benchmarked directly on your hardware:</p><p><b>Device:</b> ${hw.deviceLabel}</p><p><b>AI Runtime:</b> ${hw.aiRuntime}</p><p><b>Batch (4,000 tile inferences):</b> <b class="good">${res.singleMs} ms</b></p><p><b>Throughput:</b> <b class="good">${res.singleIps.toLocaleString('en-IN')} inferences/sec</b></p><p><b>WebGL Renderer:</b> ${hw.gpu}</p>`,[{label:'CLOSE',primary:true,run:()=>true}]);
+ const webnnStatus=caps.webnnSupported?(caps.webnnDevice!=='none'?`READY (${caps.webnnDevice})`:'API PRESENT (FALLBACK TO WORKER)'):'NOT EXPOSED IN BROWSER (WORKER SIMD ACTIVE)';
+ const webgpuStatus=caps.webgpuSupported?(caps.webgpuAdapter||'ADAPTER READY'):'WEBGL2 HARDWARE PATH';
+ const modes=[['auto','AUTO (INTEL ADAPTIVE)'],['turbo','NPU TURBO (60 FPS)'],['balanced','BALANCED'],['ultra','ULTRA QUALITY']];
+ openModal('⚡ INTEL AI PC & NPU OPTIMIZER',`
+  <p>Real-time on-device MLP (6→8→2) + Adaptive WebGL Telemetry on your hardware:</p>
+  <p><b>Processor & GPU:</b> ${hw.deviceLabel}</p>
+  <p><b>WebNN / NPU Probe:</b> <b class="good">${webnnStatus}</b> · <b>WebGPU:</b> ${webgpuStatus}</p>
+  <p><b>Main-Thread (4,000 inf):</b> <b class="good">${res.singleMs} ms</b> (${res.singleIps.toLocaleString('en-IN')} inf/s)</p>
+  <p><b>Off-Thread Worker (4,000 inf):</b> <b class="good">${workerRes?`${workerRes.workerMs} ms (${workerRes.workerIps.toLocaleString('en-IN')} inf/s)`:'Main-thread fallback'}</b></p>
+  <p><b>Render Pipeline:</b> Frame Avg <b>${opt.emaFrameMs} ms</b> · P95 <b>${opt.p95FrameMs} ms</b> · <b>${rInfo.calls}</b> draw calls · <b>${rInfo.triangles.toLocaleString('en-IN')}</b> tris</p>
+  <p><b>Active Graphics Profile:</b> <b class="good">${targets.label}</b> (${Math.round(targets.pixelRatio*100)}% DPR · ${targets.shadowSize}px shadows)</p>
+  <div class="signal-actions">${modes.map(([m,lbl])=>`<button type="button" class="signal-chip${opt.mode===m?' active':''}" data-intel-mode="${m}">${lbl}</button>`).join('')}</div>
+ `,[{label:'CLOSE',primary:true,run:()=>true}]);
+ $('#modal-root').querySelectorAll('[data-intel-mode]').forEach(btn=>btn.onclick=()=>{
+  if(!intelOptimizer)return;
+  intelOptimizer.setMode(btn.dataset.intelMode);
+  applyIntelRenderTargets(true);
+  playSfx('click');
+  $('#modal-root').querySelectorAll('[data-intel-mode]').forEach(x=>x.classList.toggle('active',x===btn));
+  toast(`Intel Graphics Profile: ${intelOptimizer.getTargets().label}`);
+ });
 });
 
 function createStormSkyTexture(){
