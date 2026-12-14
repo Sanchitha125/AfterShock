@@ -61,27 +61,60 @@
 
     <section id="game" class="screen game-screen hidden">
       <header class="topbar">
-        <div class="brand-small">AFTER<span>SHOCK</span><small>COMMAND CENTER</small></div>
-        <div class="city-title"><span class="live-dot"></span><div><b id="hud-city">SOLARA BAY</b><small id="hud-commander">COMMANDER</small></div></div>
-        <button type="button" id="hud-level-badge" class="hud-level-badge" title="View or switch unlocked Intel Sector levels">LVL 1: CORE ULTRA CORRIDOR</button>
-        <div id="pause-hud-badge" class="pause-hud-badge hidden" role="status" aria-live="polite">⏸ CITY PAUSED — MINI-GAME ACTIVE</div>
-        <div class="top-stats"><div><small>TREASURY</small><b id="money">₹ 12,000</b></div><div><small>CITY VALUE</small><b id="city-value">0</b></div><div><small>POPULATION</small><b id="population">0</b></div><div><small>DAY</small><b id="day">01</b></div><div class="game-clock-box"><small id="time-phase">MORNING</small><b id="game-clock">08:00</b></div><div class="campaign-clock"><small>CAMPAIGN LEFT</small><b id="campaign-clock">10:00</b></div></div>
-        <button id="rank-badges-btn" class="rank-hud-btn" title="Achievements & Live Leaderboard">🏆 RANK &amp; BADGES</button><button id="guide-btn" class="icon-btn" title="Replay mascot tutorial">🎓</button><button id="mute-btn" class="icon-btn" title="Toggle sound effects">🔊</button><button id="gallery-btn" class="icon-btn" title="Saved Cities & Blueprint Gallery">🗂</button><button id="save-btn" class="icon-btn" title="Save city">▣</button><button id="menu-btn" class="icon-btn" title="Main menu">☰</button>
+        <div class="hdr-left">
+          <div class="hdr-brand-row">
+            <div class="brand-small">AFTER<span>SHOCK</span><small>INTEL COMMAND CENTER</small></div>
+          </div>
+          <div class="hdr-sub-tags">
+            <button type="button" id="hud-level-badge" class="hud-level-badge" title="View or switch unlocked Intel Sector levels">LVL 1: CORE ULTRA CORRIDOR</button>
+            <div class="city-title"><span class="live-dot"></span><div><b id="hud-city">SOLARA BAY</b><small id="hud-commander">COMMANDER</small></div></div>
+            <div id="pause-hud-badge" class="pause-hud-badge hidden" role="status" aria-live="polite">⏸ CITY PAUSED — MINI-GAME ACTIVE</div>
+          </div>
+        </div>
+
+        <div class="hdr-center">
+          <div id="dev-funds-bar" class="hdr-treasury" role="region" aria-label="Treasury & Funds from Intel">
+            <div class="hdr-treasury-top">
+              <span class="hdr-treasury-label">🪙 TREASURY: <b id="money">₹ 15,000</b></span>
+              <button type="button" id="intel-grant-game-btn" class="intel-grant-btn">+ EARN INTEL GRANT (+₹500 Cr)</button>
+            </div>
+            <div class="hdr-chips-row">
+              <button type="button" data-dev-fund="1000">₹1K</button>
+              <button type="button" data-dev-fund="5000">₹5K</button>
+              <button type="button" data-dev-fund="25000">₹25K</button>
+              <button type="button" data-dev-fund="100000">₹100K</button>
+              <div class="dev-custom"><input id="dev-fund-custom" type="number" min="500" step="500" value="10000" aria-label="Custom Intel grant amount" /><button type="button" id="dev-fund-add">+</button></div>
+            </div>
+          </div>
+
+          <div class="hdr-metrics top-stats">
+            <div><small>🏙 CITY VALUE:</small><b id="city-value">0</b></div>
+            <div><small>👥 POPULATION:</small><b id="population">0</b></div>
+            <div id="trust-stat"><small>🛡 PUBLIC TRUST:</small><b id="trust">55%</b></div>
+          </div>
+
+          <div class="hdr-time">
+            <div class="hdr-day-line"><span>☀ DAY <b id="day">01</b> · <b id="game-clock">08:00</b></span><small id="time-phase">MORNING</small></div>
+            <div class="campaign-clock"><span>⏱</span><b id="campaign-clock">10:00</b><span>REMAINING</span></div>
+          </div>
+        </div>
+
+        <div class="hdr-right">
+          <button id="rank-badges-btn" class="rank-hud-btn" title="Achievements & Live Leaderboard">🏆 RANK &amp; BADGES</button>
+          <button id="mute-btn" class="icon-btn" title="Toggle sound effects">🔊</button>
+          <button id="gallery-btn" class="icon-btn" title="Saved Cities & Blueprint Gallery">🗂</button>
+          <button id="save-btn" class="icon-btn" title="Save city">▣</button>
+          <button id="fullscreen-btn" class="icon-btn" title="Toggle fullscreen">⛶</button>
+          <button id="guide-btn" class="icon-btn" title="Replay mascot tutorial">🎓</button>
+          <button id="menu-btn" class="icon-btn" title="Main menu">☰</button>
+        </div>
       </header>
-      <div id="dev-funds-bar" class="dev-funds-bar" role="region" aria-label="Funds from Intel">
-        <span class="dev-tag">FUNDS FROM INTEL</span>
-        <button type="button" id="intel-grant-game-btn" class="intel-grant-btn">⚡ EARN INTEL GRANT (+₹500 Cr)</button>
-        <span class="dev-label">CHALLENGE GRANTS:</span>
-        <button type="button" data-dev-fund="1000">+₹ 1,000</button>
-        <button type="button" data-dev-fund="5000">+₹ 5,000</button>
-        <button type="button" data-dev-fund="25000">+₹ 25,000</button>
-        <button type="button" data-dev-fund="100000">+₹ 1,00,000</button>
-        <div class="dev-custom"><input id="dev-fund-custom" type="number" min="500" step="500" value="10000" aria-label="Custom Intel grant amount" /><button type="button" id="dev-fund-add">+ ALLOCATE</button></div>
-      </div>
+
       <div id="campaign-warning" class="campaign-warning hidden" role="status">ONE MINUTE LEFT · FINISH YOUR CITY</div>
+
       <main class="game-layout">
         <aside class="left-panel">
-          <div class="panel-head"><span>BUILD MODE</span><span class="key-hint">CLICK A TILE</span></div>
+          <div class="panel-head"><span>🔨 BUILD MODE</span><span class="key-hint">CLICK A TILE</span></div>
           <div class="tool-tabs"><button class="tab active" data-tab="city">CITY</button><button class="tab" data-tab="infra">INFRA</button><button class="tab" data-tab="defence">DEFENCE</button><button class="tab" data-tab="models">3D MODELS</button></div>
           <div id="tool-list" class="tool-list"></div>
           <div class="panel-divider"></div>
@@ -90,22 +123,54 @@
           <button id="ai-report" class="action-row">✦ <span>Ask resilience AI</span><b>→</b></button>
           <button id="quick-gallery" class="action-row">🗂 <span>Saved Cities / Gallery</span><b>→</b></button>
           <div class="panel-tip"><b>FIELD NOTE</b><p id="field-tip">Parks absorb rainwater. Leave room for green spaces near low-lying areas.</p></div>
+          <div class="left-tool-status"><span>TOOL SELECTED:</span><b id="left-selected-tool">None · Click building to place</b></div>
         </aside>
 
         <section class="world-wrap">
-          <div class="world-toolbar"><div class="world-location"><span>⌖</span> WARD 07 <i>·</i> NH-48 COASTAL SECTOR</div><div class="mode-bar"><div class="mode-switch" role="group" aria-label="Game mode"><button id="mode-view" class="mode-btn" title="View mode: move around and inspect">👁 VIEW</button><button id="mode-edit" class="mode-btn active" title="Edit mode: add, move, level, or remove">✎ EDIT</button></div><div id="edit-actions" class="edit-actions" role="group" aria-label="Edit action"><button id="action-add" class="edit-btn active" title="Add selected structure">+ ADD</button><button id="action-level" class="edit-btn" title="Level uneven terrain before building (₹40/tile)">⛰ LEVEL</button><button id="action-move" class="edit-btn" title="Move a placed structure within owned land">⇄ MOVE</button><button id="action-remove" class="edit-btn danger" title="Remove a placed structure with full refund">✕ REMOVE</button></div></div><div class="world-controls"><button id="ai-vision-btn" title="Toggle AI Digital Twin Flood & Waste Heatmap">✦ AI VISION</button><button id="zoom-out">−</button><button id="zoom-in">+</button><button id="reset-view">⌖</button><button id="rotate-building" title="Rotate selected building">↻</button></div></div>
-          <div id="world" class="world"><canvas id="game-canvas"></canvas><div class="world-vignette"></div><div class="selection-hint" id="selection-hint">WASD / ARROWS TO PAN · LEVEL UNEVEN GROUND BEFORE BUILDING</div><div class="world-coords">X <span id="coord-x">—</span> / Y <span id="coord-y">—</span></div><div class="event-banner hidden" id="event-banner"></div></div>
+          <div id="world" class="world">
+            <canvas id="game-canvas"></canvas>
+            <div class="world-vignette"></div>
+
+            <div class="world-hud-tl">
+              <div class="world-sector-card">
+                <div class="world-location"><span>⌖</span> WARD 07 <i>·</i> NH-48 COASTAL SECTOR</div>
+                <div class="world-coords">X: <span id="coord-x">—</span> / Y: <span id="coord-y">—</span></div>
+              </div>
+              <button id="ai-vision-btn" title="Toggle AI Digital Twin Flood & Waste Heatmap">+ AI VISION</button>
+            </div>
+
+            <div class="world-hud-tc">
+              <div class="mode-bar">
+                <div class="mode-switch" role="group" aria-label="Game mode">
+                  <button id="mode-view" class="mode-btn" title="View mode: move around and inspect">👁 VIEW</button>
+                  <button id="mode-edit" class="mode-btn active" title="Edit mode: add, move, level, or remove">✎ EDIT</button>
+                </div>
+                <div id="edit-actions" class="edit-actions" role="group" aria-label="Edit action">
+                  <button id="action-add" class="edit-btn active" title="Add selected structure">+ ADD</button>
+                  <button id="action-level" class="edit-btn" title="Level uneven terrain before building (₹40/tile)">⛰ LEVEL</button>
+                  <button id="action-move" class="edit-btn" title="Move a placed structure within owned land">⇄ MOVE</button>
+                  <button id="action-remove" class="edit-btn danger" title="Remove a placed structure with full refund">✕ REMOVE</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="world-hud-tr">
+              <div class="world-controls"><button id="zoom-out">−</button><button id="zoom-in">+</button><button id="reset-view">⌖</button><button id="rotate-building" title="Rotate selected building">↻</button></div>
+            </div>
+
+            <div class="selection-hint" id="selection-hint">WASD / ARROWS TO PAN · LEVEL UNEVEN GROUND BEFORE BUILDING</div>
+            <div class="event-banner hidden" id="event-banner"></div>
+          </div>
           <div class="world-footer"><div><span class="legend-dot safe"></span> LEVELED PAD <span class="legend-dot uneven"></span> UNEVEN LAND <span class="legend-dot road"></span> ENTRY HIGHWAY <span class="legend-dot locked"></span> BEHIND ROAD</div><button id="weather-label" class="weather-btn" type="button" title="Click to cycle rain simulation (Auto / Clear / Light / Medium / Heavy)">☀ CLEAR SKIES · AUTO</button></div>
         </section>
 
         <aside class="right-panel">
+          <div class="panel-head"><span>🏢 CITY STATUS</span><span class="live-tag">LIVE</span></div>
           <div id="campaign-goals" class="campaign-goals"></div>
-          <div class="panel-divider"></div>
-          <div class="panel-head"><span>DISASTER LAB</span><span class="danger-tag">TEST YOUR CITY</span></div>
+          <div class="panel-head"><span>⚠ DISASTER LAB</span><span class="danger-tag">TEST YOUR CITY</span></div>
           <div class="disaster-grid"><button data-disaster="rain" class="disaster-btn"><span>🌧️</span><b>MONSOON</b><small>HEAVY RAIN</small></button><button data-disaster="quake" class="disaster-btn"><span>〰️</span><b>EARTHQUAKE</b><small>GROUND SHIFT</small></button><button data-disaster="tsunami" class="disaster-btn"><span>🌊</span><b>TSUNAMI</b><small>COASTAL SURGE</small></button></div>
-          <div class="ai-card"><div class="ai-title"><span class="ai-spark">✦</span><b>RESILIENCE AI</b><span class="ai-local">ON-DEVICE</span></div><p id="ai-message">I'm mapping your city. Build essential services and I'll identify your biggest risk.</p><button id="ai-more">VIEW AI INSIGHT →</button><button id="ai-benchmark-btn" style="margin-top:6px;width:100%">⚡ INTEL AI BENCHMARK →</button></div>
+          <div class="ai-card"><div class="ai-title"><span class="ai-spark">✦</span><b>INTEL RESILIENCE AI</b><span class="ai-local">ON-DEVICE</span></div><p id="ai-message">I'm mapping your city. Build essential services and I'll identify your biggest risk.</p><button id="ai-more">VIEW AI INSIGHT →</button><button id="ai-benchmark-btn" style="margin-top:6px;width:100%">⚡ INTEL AI BENCHMARK →</button></div>
           <div id="city-vitals-panel" class="city-vitals-panel">
-            <div class="panel-divider"></div>
             <div class="panel-head"><span>CITY VITALS</span><span class="live-tag">LIVE</span></div>
             <div class="resilience-score"><div><small>RESILIENCE INDEX</small><strong id="resilience">24</strong><span>/ 100</span></div><div class="score-ring" id="score-ring"><span>✦</span></div></div>
             <div class="metric"><div><span>⚡ POWER COVERAGE</span><b id="power-value">12%</b></div><div class="bar"><i id="power-bar" style="width:12%"></i></div></div>
@@ -116,7 +181,7 @@
           </div>
         </aside>
       </main>
-      <footer class="bottom-hud"><div class="hud-left"><span class="hud-dot"></span> SIMULATION ACTIVE <span class="hud-sep">|</span><span id="selected-label">TOOL: NONE</span></div><div class="perf-hud"><span>FPS <b id="fps">—</b></span><span>RENDERER <b id="renderer">WEBGL</b></span><span>AI <b id="ai-hardware">LOCAL CPU</b></span><span>DEVICE <b id="device-label">DETECTING</b></span></div></footer>
+      <footer class="bottom-hud"><div class="hud-left"><span class="hud-dot"></span> SIMULATION ACTIVE <span class="hud-sep">·</span><span id="selected-label">MODE: SELECT TOOL OR BUILDING</span><span class="hud-sep">·</span><span id="hud-weather-mirror">CLEAR SKIES · AUTO</span></div><div class="perf-hud"><span>FPS: <b id="fps">—</b></span><span>·</span><span><b id="renderer">WEBGL</b></span><span>·</span><span>AI: <b id="ai-hardware">ON-DEVICE MLP</b></span><span>·</span><span><b id="device-label">DETECTING</b></span></div></footer>
     </section>
   </div>
 

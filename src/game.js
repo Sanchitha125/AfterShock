@@ -14,6 +14,7 @@ import './tutorial-coach.css';
 import './post-tutorial-highlight.css';
 import './achievements-leaderboard.css';
 import './intel-levels.css';
+import './ui-redesign.css';
 import { openDrainagePipeMiniGame } from './pipeMinigame.js';
 import { launchIntelChipPuzzle } from './intelChipPuzzle.js';
 import { launchIntelPowerUpRescue } from './intelRescueGame.js';
@@ -2333,12 +2334,12 @@ function updateModeUI(){
  if(state.mode==='view'){
   $('#selected-label').textContent='MODE: VIEW (EXPLORE & INSPECT)';
   $('#selection-hint').textContent='VIEW MODE · WASD / DRAG TO EXPLORE · CLICK A BUILDING TO INSPECT';
-  return;
+  syncLeftSelectedMirror();return;
  }
  if(state.editAction==='level'){
   $('#selected-label').textContent=`EDIT: LEVEL TERRAIN · ₹${LEVEL_TILE_COST}/TILE`;
   $('#selection-hint').textContent=`LEVEL MODE · CLICK UNEVEN OWNED TILES TO FLATTEN (₹${LEVEL_TILE_COST}/TILE) BEFORE BUILDING`;
-  return;
+  syncLeftSelectedMirror();return;
  }
  if(state.editAction==='move'){
   if(state.movingBuilding){
@@ -2349,12 +2350,12 @@ function updateModeUI(){
    $('#selected-label').textContent='EDIT: MOVE STRUCTURE';
    $('#selection-hint').textContent='MOVE MODE · CLICK A PLACED STRUCTURE ON YOUR LAND TO PICK IT UP';
   }
-  return;
+  syncLeftSelectedMirror();return;
  }
  if(state.editAction==='remove'){
   $('#selected-label').textContent='EDIT: REMOVE (100% REFUND)';
   $('#selection-hint').textContent='REMOVE MODE · CLICK ANY PLACED STRUCTURE TO REMOVE & REFUND';
-  return;
+  syncLeftSelectedMirror();return;
  }
  if(state.selected){
   const label=selectedLabel(state.selected).toUpperCase(),cost=selectedCost(state.selected);
@@ -2364,6 +2365,11 @@ function updateModeUI(){
   $('#selected-label').textContent='EDIT: SELECT TOOL OR BUILDING';
   $('#selection-hint').textContent='EDIT MODE · LEVEL UNEVEN GROUND, THEN ADD, MOVE, OR REMOVE';
  }
+ syncLeftSelectedMirror();
+}
+function syncLeftSelectedMirror(){
+ const leftEl=$('#left-selected-tool'),sel=$('#selected-label');
+ if(leftEl&&sel)leftEl.textContent=sel.textContent;
 }
 function setGameMode(mode){
  state.mode=mode;
@@ -4569,8 +4575,9 @@ function renderTools(){
   const b=document.createElement('button');
   b.className=`tool-card${state.selected===t[0]?' selected':''}`;
   b.dataset.tool=t[0];
-  const costLabel=t[0]==='home'?'Choose model':t[0]==='road'?'5 road parts':`₹ ${t[3].toLocaleString('en-IN')}`;
-  b.innerHTML=`<div class="tool-top"><span class="tool-icon">${t[1]}</span><div class="tool-meta"><b>${t[2]}</b><small class="tool-cost">${costLabel}</small></div></div><p class="tool-desc">${t[4]}</p>`;
+  const costLabel=t[0]==='home'?'Standard':t[0]==='road'?'5 parts':`₹ ${t[3].toLocaleString('en-IN')}`;
+  const choosePill=(t[0]==='home'||t[0]==='road')?'<span class="tool-choose-pill">Choose Model</span>':'';
+  b.innerHTML=`<div class="tool-top"><span class="tool-icon">${t[1]}</span><div class="tool-meta"><b>${t[2]}</b><small class="tool-cost">${costLabel}</small></div></div><p class="tool-desc">${t[4]}</p>${choosePill}`;
   b.onclick=()=>{
    playSfx('click');
    if(t[0]==='home'){showHousePicker();return}
@@ -4600,7 +4607,7 @@ function renderDistricts(){
 
 function campaignGoals(){const s=getStats();return[{label:'City Value · 10,000',value:s.cityValue.toLocaleString('en-IN'),done:s.cityValue>=10000},{label:'Intel Office · 1+',value:`${s.intelCount}/1`,done:s.intelCount>=1},{label:'Housing & hotel cap · 600',value:s.totalCapacity,done:s.totalCapacity>=600},{label:'Jobs · 500',value:s.jobs,done:s.jobs>=500},{label:'Power · 50%',value:`${s.power}%`,done:s.power>=50},{label:'Connected water · 50%',value:`${s.water}%`,done:state.waterSolved&&s.water>=50},{label:'Green cover · 30%',value:`${s.green}%`,done:s.green>=30},{label:'Health · 50%',value:`${s.health}%`,done:s.health>=50},{label:'Resilience · 50',value:s.resilience,done:s.resilience>=50},{label:'Population · 501+',value:state.population,done:state.population>500}]}
 function campaignGoalMarkup(){return campaignGoals().map(goal=>`<div class="campaign-goal ${goal.done?'complete':''}"><span>${goal.done?'✓':'○'} ${goal.label}</span><b>${goal.value}</b></div>`).join('')}
-function refreshCampaignGoals(){const panel=$('#campaign-goals');const goals=campaignGoals();if(panel)panel.innerHTML='<div class="panel-head"><span>CITY GOALS</span><span>'+goals.filter(goal=>goal.done).length+'/'+goals.length+'</span></div>'+campaignGoalMarkup()}
+function refreshCampaignGoals(){const panel=$('#campaign-goals');const goals=campaignGoals(),doneCount=goals.filter(goal=>goal.done).length,pct=goals.length?Math.round((doneCount/goals.length)*100):0;if(panel)panel.innerHTML=`<div class="panel-head"><span>🎯 CITY GOALS (${doneCount} / ${goals.length})</span><span>${pct}%</span></div><div class="goals-prog-bar"><i style="width:${pct}%"></i></div>${campaignGoalMarkup()}`}
 
 function updateUI(){
  const s=getStats();
@@ -5316,6 +5323,7 @@ function updateDayNightLighting(now=performance.now(),forceHud=false){
   if(phaseEl)phaseEl.textContent=phase;
   if(weatherEl){
    weatherEl.textContent=weather;
+   const wm=$('#hud-weather-mirror');if(wm)wm.textContent=weather.replace(/^[^\w]+/,'').trim();
    const rLvl=dPreset&&(activeDisaster.skyWeight||0)>.15?'heavy':(state.rainLevel||'clear');
    weatherEl.classList.toggle('rain-light',rLvl==='light');
    weatherEl.classList.toggle('rain-medium',rLvl==='medium');
@@ -5530,6 +5538,7 @@ $$('.tab').forEach(b=>b.onclick=()=>{playSfx('click');state.tab=b.dataset.tab;$$
 $('#next-day').onclick=()=>{playSfx('coin');advance()};
 $('#save-btn').onclick=()=>{playSfx('click');saveGame()};
 $('#gallery-btn')?.addEventListener('click',()=>openSavedCitiesGallery());
+$('#fullscreen-btn')?.addEventListener('click',()=>{playSfx('click');if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});else document.exitFullscreen?.().catch(()=>{})});
 $('#quick-gallery')?.addEventListener('click',()=>openSavedCitiesGallery());
 $('#rank-badges-btn')?.addEventListener('click',()=>openRankLeaderboardModal('personal'));
 $('#hud-level-badge')?.addEventListener('click',openLevelSelectorModal);
