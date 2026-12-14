@@ -74,6 +74,7 @@ export function launchIntelPowerUpRescue({
   missingNote = '',
   playSfx,
   onPauseChange,
+  onInstantCredit,
   onClaimFunds,
   onCloseWithoutClaim,
 }) {
@@ -100,6 +101,8 @@ export function launchIntelPowerUpRescue({
   let lastPuzzle = activePuzzle;
   let timeLeft = TIME_LIMIT;
   let status = 'playing'; // 'playing' | 'won' | 'lost'
+  let hasClaimed = false;
+  let autoCloseTimer = null;
   let rafId = null;
   let closed = false;
   let lastFrame = performance.now();
@@ -240,7 +243,7 @@ export function launchIntelPowerUpRescue({
           </div>
         </div>
         <div class="rescue-cta-row">
-          <button type="button" class="rescue-claim-btn" id="rescue-claim" disabled>COMPLETE CHALLENGE IN 1 MIN TO CLAIM</button>
+          <div class="rescue-auto-banner" id="rescue-auto-banner">⚡ WIN WITHIN 1 MINUTE — FUNDS AUTO-CREDIT INSTANTLY!</div>
         </div>
       </footer>
     `;
@@ -254,7 +257,7 @@ export function launchIntelPowerUpRescue({
     const timerEl = modal.querySelector('#rescue-timer');
     const fillEl = modal.querySelector('#rescue-fill');
     const statusEl = modal.querySelector('#rescue-status');
-    const claimBtn = modal.querySelector('#rescue-claim');
+    const autoBanner = modal.querySelector('#rescue-auto-banner');
     const closeBtn = modal.querySelector('#rescue-close');
     const speechSpan = modal.querySelector('#rescue-speech span');
 
@@ -264,15 +267,24 @@ export function launchIntelPowerUpRescue({
     };
 
     const winChallenge = (msg) => {
-      if (status !== 'playing') return;
+      if (status !== 'playing' || hasClaimed) return;
+      hasClaimed = true;
       status = 'won';
       card.classList.add('cleared');
-      updateProgress(100, `CHALLENGE CLEARED! +₹${grantAmount.toLocaleString('en-IN')} UNLOCKED`);
+      const grantedStr = `₹${grantAmount.toLocaleString('en-IN')}`;
+      updateProgress(100, `GRANT APPROVED: +${grantedStr} CREDITED!`);
       playSfx?.('goal');
       if (speechSpan) speechSpan.textContent = `“${msg}”`;
-      claimBtn.disabled = false;
-      claimBtn.classList.add('ready');
-      claimBtn.textContent = `CLAIM ₹${grantAmount.toLocaleString('en-IN')} & RESUME CITY`;
+      if (autoBanner) {
+        autoBanner.classList.add('approved');
+        autoBanner.textContent = `✓ GRANT APPROVED: +${grantedStr} CREDITED! RESUMING CITY...`;
+      }
+      onInstantCredit?.(grantAmount, activePuzzle);
+      if (autoCloseTimer) clearTimeout(autoCloseTimer);
+      autoCloseTimer = setTimeout(() => {
+        autoCloseTimer = null;
+        closeModal(true);
+      }, 1000);
     };
 
     const loseChallenge = (reason) => {
@@ -469,12 +481,7 @@ export function launchIntelPowerUpRescue({
 
     closeBtn.onclick = () => {
       playSfx?.('click');
-      closeModal(false);
-    };
-    claimBtn.onclick = () => {
-      if (status !== 'won') return;
-      playSfx?.('purchase');
-      closeModal(true);
+      closeModal(hasClaimed);
     };
   };
 
@@ -600,12 +607,16 @@ export function launchIntelPowerUpRescue({
   const closeModal = (claimed = false) => {
     if (closed) return;
     closed = true;
+    if (autoCloseTimer) {
+      clearTimeout(autoCloseTimer);
+      autoCloseTimer = null;
+    }
     if (rafId) cancelAnimationFrame(rafId);
     window.removeEventListener('keydown', onKeyDown);
     backdrop.remove();
     onPauseChange?.(false);
-    if (claimed && status === 'won') {
-      onClaimFunds?.(grantAmount);
+    if (hasClaimed || (claimed && status === 'won')) {
+      onClaimFunds?.(grantAmount, activePuzzle);
     } else {
       onCloseWithoutClaim?.();
     }

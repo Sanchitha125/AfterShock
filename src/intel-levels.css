@@ -1,0 +1,287 @@
+/* INTEL SECTOR LEVELS, BONUS TOASTS & SCORE BREAKDOWN */
+.level-selector-wrap {
+  margin: 14px 0 6px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(34, 211, 238, 0.36);
+  background: linear-gradient(180deg, rgba(10, 30, 50, 0.92), rgba(6, 18, 32, 0.96));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.level-selector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 9px/1 'DM Mono', monospace;
+  letter-spacing: 0.1em;
+  color: #7dd3fc;
+}
+
+.level-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.level-pill-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(8, 25, 44, 0.85);
+  color: #cfe8f8;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+.level-pill-btn:hover:not(:disabled) {
+  border-color: #22d3ee;
+  transform: translateY(-1px);
+}
+.level-pill-btn.active {
+  border-color: #22d3ee;
+  background: linear-gradient(135deg, rgba(14, 74, 110, 0.88), rgba(15, 118, 110, 0.65));
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.28);
+  color: #fff;
+}
+.level-pill-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.level-pill-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 8.5px/1 'DM Mono', monospace;
+  color: #38bdf8;
+}
+.level-pill-btn.active .level-pill-top {
+  color: #fef08a;
+}
+
+.level-pill-btn b {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.08;
+  letter-spacing: 0.03em;
+}
+
+.level-pill-btn small {
+  font: 500 8px/1.2 'DM Mono', monospace;
+  color: #93c5fd;
+}
+
+.level-brief-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(8, 24, 41, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+}
+
+.level-brief-mascot {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid #22d3ee;
+  object-fit: cover;
+  object-position: 33% 26%;
+}
+
+.level-brief-text {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #dbeeff;
+}
+.level-brief-text strong {
+  color: #38bdf8;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  margin-right: 4px;
+}
+
+/* Top HUD Active Level Badge */
+.hud-level-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  background: rgba(8, 30, 52, 0.9);
+  color: #67e8f9;
+  font: 700 9.5px/1 'DM Mono', monospace;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hud-level-badge:hover {
+  border-color: #22d3ee;
+  color: #fff;
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.28);
+}
+
+/* Non-blocking Intel Bonus Toast */
+.intel-bonus-toast-stack {
+  position: fixed;
+  top: 108px;
+  right: 18px;
+  z-index: 1285;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.intel-bonus-toast {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #22d3ee;
+  background: linear-gradient(135deg, rgba(12, 42, 68, 0.95), rgba(7, 22, 38, 0.98));
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(34, 211, 238, 0.35);
+  color: #ecfeff;
+  animation: achvSlideIn 0.25s ease-out;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.intel-bonus-toast.hiding {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.intel-bonus-toast .ibt-bolt {
+  font-size: 16px;
+}
+.intel-bonus-toast .ibt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.intel-bonus-toast .ibt-text strong {
+  font: 800 12px/1.1 'DM Mono', monospace;
+  color: #fef08a;
+  letter-spacing: 0.05em;
+}
+.intel-bonus-toast .ibt-text small {
+  font: 600 9.5px/1.2 'DM Mono', monospace;
+  color: #a5f3fc;
+}
+
+/* End-of-Mission Score Breakdown Strip */
+.mission-score-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 13px;
+  border-radius: 11px;
+  background: rgba(7, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.msb-equation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font: 700 11px/1.2 'DM Mono', monospace;
+  color: #cbd5e1;
+}
+.msb-equation b { color: #f8fafc; }
+.msb-equation b.bonus { color: #38bdf8; }
+.msb-equation b.final { color: #facc15; font-size: 13px; }
+
+.msb-pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.msb-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  background: rgba(12, 42, 68, 0.78);
+  font: 600 9px/1.2 'DM Mono', monospace;
+  color: #7dd3fc;
+}
+
+/* Level Switcher Modal Cards */
+.lvl-modal-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.lvl-modal-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: rgba(8, 25, 45, 0.88);
+  color: #e2f2ff;
+}
+.lvl-modal-card.active {
+  border-color: #22d3ee;
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.2);
+}
+.lvl-modal-card.locked {
+  opacity: 0.55;
+}
+.lvl-modal-info h4 {
+  margin: 0 0 3px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  font-size: 17px;
+  color: #f8fafc;
+}
+.lvl-modal-info p {
+  margin: 0 0 4px;
+  font-size: 11.5px;
+  color: #b7d6ea;
+}
+.lvl-modal-info small {
+  font: 600 9.5px/1.2 'DM Mono', monospace;
+  color: #7dd3fc;
+}
+.lvl-modal-play {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1.5px solid #22d3ee;
+  background: linear-gradient(135deg, #0c4a6e, #0f766e);
+  color: #fff;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+.lvl-modal-play:disabled {
+  border-color: #475569;
+  background: #1e293b;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+  .level-pills { grid-template-columns: 1fr; }
+  .hud-level-badge { display: none; }
+}

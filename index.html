@@ -52,6 +52,7 @@
         <input id="player-name" maxlength="20" placeholder="e.g. Aarya" autocomplete="off" />
         <label for="city-name">CITY NAME</label>
         <input id="city-name" maxlength="22" placeholder="e.g. Solara Bay" autocomplete="off" />
+        <div id="level-selector-slot"></div>
         <button id="start-city" class="primary-btn full">FOUND YOUR CITY <span>→</span></button>
         <div class="login-note">LOCAL SAVE · NO ACCOUNT REQUIRED</div>
       </div>
@@ -62,9 +63,10 @@
       <header class="topbar">
         <div class="brand-small">AFTER<span>SHOCK</span><small>COMMAND CENTER</small></div>
         <div class="city-title"><span class="live-dot"></span><div><b id="hud-city">SOLARA BAY</b><small id="hud-commander">COMMANDER</small></div></div>
+        <button type="button" id="hud-level-badge" class="hud-level-badge" title="View or switch unlocked Intel Sector levels">LVL 1: CORE ULTRA CORRIDOR</button>
         <div id="pause-hud-badge" class="pause-hud-badge hidden" role="status" aria-live="polite">⏸ CITY PAUSED — MINI-GAME ACTIVE</div>
         <div class="top-stats"><div><small>TREASURY</small><b id="money">₹ 12,000</b></div><div><small>CITY VALUE</small><b id="city-value">0</b></div><div><small>POPULATION</small><b id="population">0</b></div><div><small>DAY</small><b id="day">01</b></div><div class="game-clock-box"><small id="time-phase">MORNING</small><b id="game-clock">08:00</b></div><div class="campaign-clock"><small>CAMPAIGN LEFT</small><b id="campaign-clock">10:00</b></div></div>
-        <button id="guide-btn" class="icon-btn" title="Replay mascot tutorial">🎓</button><button id="mute-btn" class="icon-btn" title="Toggle sound effects">🔊</button><button id="gallery-btn" class="icon-btn" title="Saved Cities & Blueprint Gallery">🗂</button><button id="save-btn" class="icon-btn" title="Save city">▣</button><button id="menu-btn" class="icon-btn" title="Main menu">☰</button>
+        <button id="rank-badges-btn" class="rank-hud-btn" title="Achievements & Live Leaderboard">🏆 RANK &amp; BADGES</button><button id="guide-btn" class="icon-btn" title="Replay mascot tutorial">🎓</button><button id="mute-btn" class="icon-btn" title="Toggle sound effects">🔊</button><button id="gallery-btn" class="icon-btn" title="Saved Cities & Blueprint Gallery">🗂</button><button id="save-btn" class="icon-btn" title="Save city">▣</button><button id="menu-btn" class="icon-btn" title="Main menu">☰</button>
       </header>
       <div id="dev-funds-bar" class="dev-funds-bar" role="region" aria-label="Funds from Intel">
         <span class="dev-tag">FUNDS FROM INTEL</span>

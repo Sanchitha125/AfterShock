@@ -12,6 +12,8 @@ import './blueprint-gallery.css';
 import './story-comic.css';
 import './tutorial-coach.css';
 import './post-tutorial-highlight.css';
+import './achievements-leaderboard.css';
+import './intel-levels.css';
 import { openDrainagePipeMiniGame } from './pipeMinigame.js';
 import { launchIntelChipPuzzle } from './intelChipPuzzle.js';
 import { launchIntelPowerUpRescue } from './intelRescueGame.js';
@@ -27,6 +29,18 @@ import { detectHardwareProfile, runBatchInference, runIntelBenchmark } from './i
 import { launchIntroComicStory } from './storyComic.js';
 import { launchGameBasicsTutorial, notifyGameTutorial } from './tutorialCoach.js';
 import { showPostTutorialHighlight, HIGHLIGHT_DURATION_MS } from './postTutorialHighlight.js';
+import { recordProgressSnapshot } from './achievementsAndLeaderboard.js';
+import { showAchievementLeaderboardModal } from './achievementLeaderboardModal.js';
+import {
+ INTEL_LEVELS,
+ getLevelById,
+ getLevelProgress,
+ getSelectedLevel,
+ selectIntelLevel,
+ markIntelLevelCleared,
+ getNextUnlockedLevelId,
+} from './intelLevels.js';
+import { createIntelBonusTracker } from './intelBonusPoints.js';
 
 const $=(s)=>document.querySelector(s), $$=(s)=>[...document.querySelectorAll(s)];
 const GRID=12,TILE=1.12,HALF=(GRID-1)/2;
@@ -51,7 +65,8 @@ const districtDefs={
  oldtown:{name:'Bazaar Purana',cost:5800,risk:{rain:35,quake:75,tsunami:20},tiles:[[0,8,5,9]],color:'#8da77e'}
 };
 const LEVEL_TILE_COST=40,LEVEL_CHUNK_COST=1200;
-const state={player:'',city:'',money:12000,residents:0,visitors:0,population:0,trust:55,day:1,gameMinutes:480,campaignRemaining:600,campaignWarningShown:false,campaignEnded:false,rainMode:'auto',rainLevel:'clear',buildings:new Map(),unlocked:new Set(['central','0,0']),leveledTiles:new Set(),mode:'edit',editAction:'add',movingBuilding:null,selected:null,homeVariant:'small',roadVariant:'auto',buildingRotation:0,tab:'city',waterSolved:false,disasterDay:30,nextDisaster:'rain',peakPopulation:0,deaths:0,survived:0,lastEvaluation:null,departures:0,damaged:0,score:0,disasters:0,isPaused:false,isIntelHubPuzzleOpen:false,isGrantModalOpen:false,isDrainagePuzzleOpen:false,simulationPaused:false,tutorialRewardGranted:false,intelHubAcquired:false,intelHubBuffs:{openvinoCooldownMultiplier:1,forecastAccuracyBonus:0,freeEmergencyDrones:0}};
+const state={player:'',city:'',money:15000,residents:0,visitors:0,population:0,trust:55,day:1,gameMinutes:480,campaignRemaining:600,campaignWarningShown:false,campaignEnded:false,rainMode:'auto',rainLevel:'clear',buildings:new Map(),unlocked:new Set(['central','0,0']),leveledTiles:new Set(),mode:'edit',editAction:'add',movingBuilding:null,selected:null,homeVariant:'small',roadVariant:'auto',buildingRotation:0,tab:'city',waterSolved:false,disasterDay:30,nextDisaster:'rain',peakPopulation:0,deaths:0,survived:0,lastEvaluation:null,departures:0,damaged:0,score:0,disasters:0,isPaused:false,isIntelHubPuzzleOpen:false,isGrantModalOpen:false,isDrainagePuzzleOpen:false,simulationPaused:false,tutorialRewardGranted:false,intelHubAcquired:false,intelHubBuffs:{openvinoCooldownMultiplier:1,forecastAccuracyBonus:0,freeEmergencyDrones:0},activeLevelId:'lvl_1',levelConfig:null};
+const intelBonusTracker=createIntelBonusTracker();
 const tools={
  city:[
   ['home','🏠','Homes',650,'Residential capacity (40–260). Consumes power & water along roads.'],
@@ -2469,6 +2484,7 @@ function placeBuilding(id,c,r,free=false,variant=null,rotation=null,paidCostOver
  if(id==='intel'){
   state.intelHubAcquired=true;
   state.intelHubBuffs={openvinoCooldownMultiplier:.5,forecastAccuracyBonus:.25,freeEmergencyDrones:1};
+  syncAchievementTelemetry({intelHubBuilt:true,statusText:'INTEL HUB ONLINE'});
  }
  if(isRoadBuilding(entry))refreshAdjacentRoads(c,r);
  refreshAdjacentConnected(c,r);
@@ -2480,7 +2496,7 @@ function placeBuilding(id,c,r,free=false,variant=null,rotation=null,paidCostOver
   else if(id==='water')notifyGameTutorial('place-water');
   else if(id==='drain'||id==='pump')notifyGameTutorial('place-drain');
  }
- updateUI();refreshCampaignGoals();checkWinLoss();return true
+ updateUI();refreshCampaignGoals();intelBonusTracker.checkSiliconSynergy(state.buildings.values(),state.intelHubAcquired);checkWinLoss();return true
 }
 function removeBuilding(k,refund=false){
  const b=state.buildings.get(k);if(!b)return null;
@@ -3096,6 +3112,8 @@ function advance(){
  state.peakPopulation=Math.max(state.peakPopulation,state.population);
  updateUI();
  refreshCampaignGoals();
+ intelBonusTracker.onWaveCleared(survivalRate);
+ syncAchievementTelemetry({isWaveComplete:true,citizenSafety:survivalRate,statusText:`WAVE ${state.disasters} CLEARED`});
  if(checkWinLoss(true))return;
  if(state.day>=state.disasterDay)showForecast();
 }
@@ -3987,6 +4005,8 @@ function finishActiveDisaster(){
  updateUI();
  syncPuddleAndUtilityMeshes(performance.now());
  refreshCampaignGoals();
+ intelBonusTracker.onWaveCleared(survivalRate);
+ syncAchievementTelemetry({isWaveComplete:true,citizenSafety:survivalRate,statusText:`WAVE ${state.disasters} CLEARED`});
  if(checkWinLoss(true))return;
  showDisasterReport(d,ad.summary);
 }
@@ -4260,7 +4280,9 @@ function disaster(type){
  if(activeDisaster&&!activeDisaster.completed){toast('A disaster simulation is already underway.');return}
  const defs={rain:{name:'Extreme Monsoon',icon:'🌧️',day:30,banner:'⛈ EXTREME MONSOON · HEAVY RAINFALL & FLASH FLOODING'},quake:{name:'Earthquake',icon:'〰️',day:30,banner:'〰 EARTHQUAKE ALERT · SEVERE GROUND TREMORS'},tsunami:{name:'Tsunami Surge',icon:'🌊',day:30,banner:'🌊 TSUNAMI SURGE INCOMING · SEEK HIGHER GROUND'}};
  const d=defs[type],s=getStats();
- const baseHazard=type==='rain'?44:type==='quake'?48:54;
+ const paceMult=state.levelConfig?.hazardPaceMultiplier||1;
+ const paceSeverityBump=Math.round((paceMult-1)*20);
+ const baseHazard=(type==='rain'?44:type==='quake'?48:54)+paceSeverityBump;
  const plan=[];
  let damage=0,rawHomeCasualties=0,buildingLoss=0;
  for(const b of state.buildings.values()){
@@ -4345,7 +4367,7 @@ function disaster(type){
  const now=performance.now();
  activeDisaster={
   type,def:d,stats:s,phase:'warning',warningStart:now,warningDuration:5000,lastAlarmAt:now,
-  startTime:now,lastFrame:now,duration:type==='quake'?6400:type==='tsunami'?7800:7200,
+  startTime:now,lastFrame:now,duration:Math.round((type==='quake'?6400:type==='tsunami'?7800:7200)/paceMult),
   skyWeight:0,lightningFlash:0,floodLevel:-1,waveX:32,waveAmp:1,
   clouds:null,rain:null,flood:null,wave:null,beacons,
   shelters,totalShelterCap,popBefore,rawHomeCasualties,
@@ -4882,7 +4904,81 @@ function openSavedCitiesGallery(opts={}){
   onToast:(msg,bad)=>toast(msg,3200,Boolean(bad))
  });
 }
-function restartMissionClean({bonusFunds=0,nextMission=false}={}){
+function updateHudLevelBadge(){
+ const lvl=state.levelConfig||getLevelById(state.activeLevelId);
+ const el=$('#hud-level-badge');
+ if(el&&lvl)el.textContent=lvl.shortLabel;
+}
+function applyLevelPreset(levelId,bonusFunds=0){
+ const lvl=getLevelById(levelId||getSelectedLevel().id);
+ state.activeLevelId=lvl.id;
+ state.levelConfig=lvl;
+ state.money=(lvl.starterBudget||12000)+Math.max(0,Math.round(bonusFunds||0));
+ state.campaignRemaining=lvl.campaignSeconds||600;
+ intelBonusTracker.reset();
+ updateHudLevelBadge();
+ return lvl;
+}
+function renderLoginLevelSelector(){
+ const slot=$('#level-selector-slot');
+ if(!slot)return;
+ const prog=getLevelProgress();
+ const cur=getLevelById(prog.selectedId);
+ slot.innerHTML=`
+  <div class="level-selector-wrap">
+   <div class="level-selector-head"><span>INTEL SECTOR LEVELS</span><span>${prog.completedIds.length}/${INTEL_LEVELS.length} CLEARED</span></div>
+   <div class="level-pills">
+    ${INTEL_LEVELS.map(lvl=>{
+     const unlocked=prog.unlockedIds.includes(lvl.id);
+     const active=lvl.id===cur.id;
+     const done=prog.completedIds.includes(lvl.id);
+     return `<button type="button" class="level-pill-btn ${active?'active':''}" data-lvl-pick="${lvl.id}" ${unlocked?'':'disabled'}>
+      <span class="level-pill-top"><span>LVL ${lvl.number}</span><span>${!unlocked?'🔒':done?'✓':active?'ACTIVE':''}</span></span>
+      <b>${lvl.name}</b>
+      <small>₹${lvl.starterBudget.toLocaleString('en-IN')} · ${lvl.targetWaves}W · ${lvl.targetSafetyPct}%+</small>
+     </button>`;
+    }).join('')}
+   </div>
+   <div class="level-brief-bar">
+    <img class="level-brief-mascot" src="/assets/mascot-commander-wide.jpg" alt="Commander Cyborg" />
+    <div class="level-brief-text"><strong>COMMANDER CYBORG:</strong> ${cur.briefing}</div>
+   </div>
+  </div>`;
+ slot.querySelectorAll('[data-lvl-pick]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+   playSfx('click');
+   selectIntelLevel(btn.dataset.lvlPick);
+   renderLoginLevelSelector();
+  });
+ });
+}
+function openLevelSelectorModal(){
+ playSfx('modal');
+ const prog=getLevelProgress();
+ const cards=INTEL_LEVELS.map(lvl=>{
+  const unlocked=prog.unlockedIds.includes(lvl.id);
+  const done=prog.completedIds.includes(lvl.id);
+  const active=lvl.id===state.activeLevelId;
+  return `<div class="lvl-modal-card ${active?'active':''} ${unlocked?'':'locked'}">
+   <div class="lvl-modal-info">
+    <h4>${lvl.shortLabel} ${done?'✓':!unlocked?'🔒':''}</h4>
+    <p>${lvl.theme}</p>
+    <small>${lvl.zone} · Starter ₹${lvl.starterBudget.toLocaleString('en-IN')} · ${lvl.targetWaves} Waves · Safety ≥ ${lvl.targetSafetyPct}%</small>
+   </div>
+   <button type="button" class="lvl-modal-play" data-lvl-launch="${lvl.id}" ${unlocked?'':'disabled'}>${active?'REPLAY':unlocked?'LAUNCH':'LOCKED'}</button>
+  </div>`;
+ }).join('');
+ openModal('⚡ INTEL SECTOR LEVELS',`<p>Choose an unlocked sector preset to launch a fresh mission.</p><div class="lvl-modal-grid">${cards}</div>`,[{label:'CLOSE',primary:true}]);
+ $('#modal-root')?.querySelectorAll('[data-lvl-launch]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+   const id=btn.dataset.lvlLaunch;
+   selectIntelLevel(id);
+   closeModal();
+   restartMissionClean({levelId:id});
+  });
+ });
+}
+function restartMissionClean({bonusFunds=0,nextMission=false,levelId=null}={}){
  activeEndMissionClose?.();
  activeEndMissionClose=null;
  closeModal();
@@ -4901,14 +4997,16 @@ function restartMissionClean({bonusFunds=0,nextMission=false}={}){
  aiVisionGroup=null;
  aiVisionEnabled=false;
  $('#ai-vision-btn')?.classList.remove('active');
- state.money=12000+Math.max(0,Math.round(bonusFunds||0));
+ const targetLevelId=levelId||state.activeLevelId||getSelectedLevel().id;
+ selectIntelLevel(targetLevelId);
+ const activeLvl=applyLevelPreset(targetLevelId,bonusFunds);
  state.residents=0;
  state.visitors=0;
  state.population=0;
  state.trust=55;
  state.day=1;
  state.gameMinutes=480;
- state.campaignRemaining=600;
+ state.campaignRemaining=activeLvl?.campaignSeconds||600;
  state.campaignWarningShown=false;
  state.campaignEnded=false;
  state.rainMode='auto';
@@ -4966,19 +5064,72 @@ function restartMissionClean({bonusFunds=0,nextMission=false}={}){
  refreshCampaignGoals();
  toast(bonusFunds>0?`⚡ Fresh mission started with +₹${bonusFunds.toLocaleString('en-IN')} Intel Grant!`:nextMission?`🚀 Welcome to ${(state.city||'New Sector').toUpperCase()}!`:'🔄 Mission reset — rebuild stronger, Commander!',3600);
 }
+function syncAchievementTelemetry(opts={}){
+ try{
+  const m=opts.metrics||captureMissionMetrics(opts.isVictory?'victory':'defeat');
+  const hw=detectHardwareProfile(renderer?.getContext());
+  const eng=/intel/i.test(hw.gpu)?`Intel ${hw.gpu.replace(/^Intel\s*/i,'').slice(0,18)}`:'WebGL On-Device';
+  return recordProgressSnapshot({
+   callsign:state.player||'COMMANDER',
+   score:opts.score??m.score,
+   citizenSafety:opts.citizenSafety??m.citizenSafetyPct,
+   wave:state.disasters||0,
+   intelHubBuilt:Boolean(opts.intelHubBuilt||state.intelHubAcquired||(m.s?.intelCount||0)>0),
+   clearedPuzzleId:opts.clearedPuzzleId||null,
+   isVictory:Boolean(opts.isVictory),
+   isWaveComplete:Boolean(opts.isWaveComplete),
+   isMissionEnd:Boolean(opts.isMissionEnd),
+   avgInferenceMs:m.latencyMs,
+   engineLabel:eng,
+   statusText:opts.statusText||(state.disasters>0?`PLAYING WAVE ${state.disasters}`:'BUILDING CITY')
+  });
+ }catch{
+  return{isNewRecord:false,unlockedNow:[]};
+ }
+}
+function openRankLeaderboardModal(initialTab='personal'){
+ playSfx('modal');
+ syncAchievementTelemetry();
+ showAchievementLeaderboardModal({
+  initialTab,
+  playSfx,
+  onCallsignUpdated:nextName=>{
+   if(nextName){state.player=nextName;$('#hud-commander').textContent=`COMMANDER ${nextName}`}
+  }
+ });
+}
 function openEndMissionScreen(outcome,{reason='goals',snapshot=null,preLayout=null,preThumb='',prePng=''}={}){
  const metrics=snapshot||captureMissionMetrics(outcome);
+ if(outcome==='victory'){
+  intelBonusTracker.onMissionVictory(metrics.citizenSafetyPct);
+  markIntelLevelCleared(state.activeLevelId);
+ }
+ const scoreBreakdown=intelBonusTracker.getBreakdown(metrics.score);
+ const achvRes=syncAchievementTelemetry({
+  metrics,
+  score:scoreBreakdown.finalScore,
+  isVictory:outcome==='victory',
+  isMissionEnd:true,
+  statusText:outcome==='victory'?'MISSION VICTORY':'REBUILDING SECTOR'
+ });
  const recoveryTip=outcome==='defeat'?buildRecoveryInsight(reason,metrics.s):'';
  const outcomeTag=outcome==='victory'?'VICTORY':'DEFEAT';
  const savedLayoutSnap=preLayout||captureCityLayoutSnapshot();
  const savedThumb=preThumb||captureCityThumbnailNow();
  const savedPng=prePng||captureCityPngNow();
+ const curLevel=getLevelById(state.activeLevelId);
+ const nextLevelId=getNextUnlockedLevelId(state.activeLevelId);
+ const nextLevel=getLevelById(nextLevelId);
  activeEndMissionClose=showEndMissionModal({
   outcome,
   cityName:state.city||'YOUR CITY',
   commanderName:state.player||'COMMANDER',
-  stats:metrics,
+  stats:{...metrics,score:scoreBreakdown.finalScore},
   recoveryTip,
+  scoreBreakdown,
+  activeLevelLabel:curLevel?.shortLabel||'',
+  nextLevelLabel:nextLevelId!==state.activeLevelId?`UNLOCK: ${nextLevel.shortLabel}`:'NEW CITY SECTOR',
+  isNewRecord:Boolean(achvRes?.isNewRecord),
   playSfx,
   onSaveBlueprint:()=>saveCurrentCityAsBlueprint({
    outcome:outcomeTag,
@@ -4994,13 +5145,14 @@ function openEndMissionScreen(outcome,{reason='goals',snapshot=null,preLayout=nu
    preThumb:savedThumb,
    prePng:savedPng
   }),
+  onOpenLeaderboard:()=>openRankLeaderboardModal('live'),
   onCleanup:()=>{
    activeEndMissionClose=null;
    if(outcome==='victory')clearCelebrationAndMeteorEffects();
    else disasterShake.set(0,0,0);
   },
-  onPlayNext:()=>restartMissionClean({nextMission:true}),
-  onReplay:()=>restartMissionClean({nextMission:false}),
+  onPlayNext:()=>restartMissionClean({nextMission:true,levelId:nextLevelId}),
+  onReplay:()=>restartMissionClean({nextMission:false,levelId:state.activeLevelId}),
   onContinueSandbox:()=>{
    clearCelebrationAndMeteorEffects();
    state.campaignEnded=false;
@@ -5335,7 +5487,7 @@ function animate(){requestAnimationFrame(animate);const now=performance.now();fp
 function setIntroProgress(value,status){const percent=Math.round(value);$('#loading-percent').textContent=`${percent}%`;$('#loading-status').textContent=status;$('#loading-bar').style.width=`${percent}%`}
 
 function unlockCampaignAudio(){ensureAudioEngine();updateMuteUI()}
-function showGame(starter=true){meteorEvent=null;celebrationState=null;$('#event-banner')?.classList.add('hidden');$('#intro').classList.add('hidden');$('#intro').classList.remove('setup-mode');$('#login').classList.add('hidden');$('#game').classList.remove('hidden');unlockCampaignAudio();loadCatalogModels();if(starter){state.campaignRemaining=600;state.campaignEnded=false;state.residents=0;state.visitors=0;state.population=0;state.peakPopulation=0;state.deaths=0;state.survived=0;state.lastEvaluation=null;state.disasters=0;state.tutorialRewardGranted=false;state.rainMode='auto';state.rainLevel='clear';rainPhaseTimer=0;rainSeqIdx=0;initStarterLeveledTiles()}initScene();lastCampaignFrame=performance.now();lastCycleFrame=lastCampaignFrame;lastCampaignDisplay=-1;if(starter)addStarterCity();addPopulationUI();$('#hud-city').textContent=state.city.toUpperCase();$('#hud-commander').textContent=`COMMANDER ${state.player.toUpperCase()}`;renderTools();updateModeUI();updateDayNightLighting(lastCampaignFrame,true);updateUI();}
+function showGame(starter=true){meteorEvent=null;celebrationState=null;$('#event-banner')?.classList.add('hidden');$('#intro').classList.add('hidden');$('#intro').classList.remove('setup-mode');$('#login').classList.add('hidden');$('#game').classList.remove('hidden');unlockCampaignAudio();loadCatalogModels();if(starter){applyLevelPreset(getSelectedLevel().id,0);state.campaignEnded=false;state.residents=0;state.visitors=0;state.population=0;state.peakPopulation=0;state.deaths=0;state.survived=0;state.lastEvaluation=null;state.disasters=0;state.tutorialRewardGranted=false;state.rainMode='auto';state.rainLevel='clear';rainPhaseTimer=0;rainSeqIdx=0;initStarterLeveledTiles()}else updateHudLevelBadge();initScene();lastCampaignFrame=performance.now();lastCycleFrame=lastCampaignFrame;lastCampaignDisplay=-1;if(starter)addStarterCity();addPopulationUI();$('#hud-city').textContent=state.city.toUpperCase();$('#hud-commander').textContent=`COMMANDER ${state.player.toUpperCase()}`;renderTools();updateModeUI();updateDayNightLighting(lastCampaignFrame,true);updateUI();}
 
 window.addEventListener('pointerdown',()=>ensureAudioEngine(),{once:true});
 updateMuteUI();
@@ -5379,6 +5531,14 @@ $('#next-day').onclick=()=>{playSfx('coin');advance()};
 $('#save-btn').onclick=()=>{playSfx('click');saveGame()};
 $('#gallery-btn')?.addEventListener('click',()=>openSavedCitiesGallery());
 $('#quick-gallery')?.addEventListener('click',()=>openSavedCitiesGallery());
+$('#rank-badges-btn')?.addEventListener('click',()=>openRankLeaderboardModal('personal'));
+$('#hud-level-badge')?.addEventListener('click',openLevelSelectorModal);
+renderLoginLevelSelector();
+setInterval(()=>{
+ if(!$('#game')?.classList.contains('hidden')&&!state.campaignEnded&&!state.simulationPaused){
+  syncAchievementTelemetry();
+ }
+},15000);
 $('#menu-btn').onclick=()=>{playSfx('modal');openModal('PAUSE // COMMAND MENU','<p>Save before returning to the title screen.</p>',[{label:'SAVE CITY',run:()=>{playSfx('click');saveGame();return false}},{label:'TITLE SCREEN',primary:true,run:()=>{saveGame();location.reload();return true}}])};
 $('#zoom-in').onclick=()=>{playSfx('click');if(camera&&controls){const offset=camera.position.clone().sub(controls.target).multiplyScalar(.88);camera.position.copy(controls.target).add(offset);controls.update()}};
 $('#zoom-out').onclick=()=>{playSfx('click');if(camera&&controls){const offset=camera.position.clone().sub(controls.target).multiplyScalar(1.12);camera.position.copy(controls.target).add(offset);controls.update()}};
@@ -5399,6 +5559,7 @@ function openIntelGrantMiniGame(rewardPerStage=500,missingNote='',onCustomClaim=
  playSfx('modal');
  state.isGrantModalOpen=true;
  syncSimulationPauseState();
+ let creditedOnce=false;
  launchIntelPowerUpRescue({
   rewardPerStage,
   missingNote,
@@ -5407,16 +5568,32 @@ function openIntelGrantMiniGame(rewardPerStage=500,missingNote='',onCustomClaim=
    state.isGrantModalOpen=Boolean(paused);
    syncSimulationPauseState();
   },
-  onClaimFunds:amount=>{
+  onInstantCredit:(amount,puzzleId)=>{
+   if(creditedOnce)return;
+   creditedOnce=true;
+   intelBonusTracker.onGrantMiniGameWon();
+   syncAchievementTelemetry({clearedPuzzleId:puzzleId});
+   playSfx('coin');
+   if(!onCustomClaim){
+    state.money+=amount;
+    updateUI();
+    refreshCampaignGoals();
+    toast(`✓ GRANT APPROVED: +₹${amount.toLocaleString('en-IN')} CREDITED!`,3200);
+   }
+  },
+  onClaimFunds:(amount,puzzleId)=>{
    state.isGrantModalOpen=false;
    syncSimulationPauseState();
    if(onCustomClaim){onCustomClaim(amount);return}
-   state.money+=amount;
-   updateUI();
-   refreshCampaignGoals();
+   if(!creditedOnce){
+    creditedOnce=true;
+    state.money+=amount;
+    updateUI();
+    refreshCampaignGoals();
+    syncAchievementTelemetry({clearedPuzzleId:puzzleId});
+    playSfx('coin');
+   }
    checkWinLoss();
-   playSfx('coin');
-   toast(`⚡ Intel Grant claimed: +₹${amount.toLocaleString('en-IN')} credited to city treasury!`,4200);
   },
   onCloseWithoutClaim:()=>{
    state.isGrantModalOpen=false;

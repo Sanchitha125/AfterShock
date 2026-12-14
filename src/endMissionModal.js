@@ -264,10 +264,15 @@ export function showEndMissionModal({
   commanderName = 'COMMANDER',
   stats = {},
   recoveryTip = '',
+  scoreBreakdown = null,
+  activeLevelLabel = '',
+  nextLevelLabel = '',
   playSfx,
   onSaveBlueprint,
   onSaveSnapshotPng,
   onOpenGallery,
+  onOpenLeaderboard,
+  isNewRecord = false,
   onPlayNext,
   onReplay,
   onContinueSandbox,
@@ -311,7 +316,8 @@ export function showEndMissionModal({
 
     <header class="mission-header">
       <div class="mission-ribbon">${isVictory ? 'VICTORY' : 'DEFEAT'}</div>
-      <span class="mission-pill">${isVictory ? 'VICTORY • CITY RESILIENCE ACHIEVED' : 'SIMULATION COMPLETE • SECTOR OVERWHELMED'}</span>
+      <span class="mission-pill">${isVictory ? 'VICTORY • CITY RESILIENCE ACHIEVED' : 'SIMULATION COMPLETE • SECTOR OVERWHELMED'}${activeLevelLabel ? ` · ${escapeHtml(activeLevelLabel)}` : ''}</span>
+      ${isNewRecord ? '<span class="lb-record-badge">★ NEW PERSONAL RECORD!</span>' : ''}
       <h2 class="mission-headline">${isVictory ? 'CONGRATULATIONS, COMMANDER!' : 'BETTER LUCK NEXT TIME, COMMANDER!'}</h2>
       <p class="mission-subheadline">${
         isVictory
@@ -353,6 +359,28 @@ export function showEndMissionModal({
     </section>
 
     ${
+      scoreBreakdown
+        ? `
+      <section class="mission-score-breakdown">
+        <div class="msb-equation">
+          <span>BASE SCORE: <b>${scoreBreakdown.baseScore}</b></span>
+          <span>+</span>
+          <span>INTEL BONUS POINTS: <b class="bonus">+${scoreBreakdown.bonusPoints}</b></span>
+          <span>=</span>
+          <span>FINAL SCORE: <b class="final">${scoreBreakdown.finalScore}</b></span>
+        </div>
+        ${
+          scoreBreakdown.entries?.length
+            ? `<div class="msb-pills">${scoreBreakdown.entries
+                .map((e) => `<span class="msb-pill">⚡ ${escapeHtml(e.title)} +${e.points}</span>`)
+                .join('')}</div>`
+            : ''
+        }
+      </section>`
+        : ''
+    }
+
+    ${
       !isVictory
         ? `
       <section class="mission-insight-box">
@@ -380,6 +408,7 @@ export function showEndMissionModal({
       <button type="button" class="mission-bp-btn" id="mission-save-bp">💾 SAVE CITY BLUEPRINT</button>
       <button type="button" class="mission-bp-btn" id="mission-save-png">🖼 SAVE SNAPSHOT PNG</button>
       <button type="button" class="mission-bp-btn" id="mission-open-gallery">🗂 SAVED CITIES</button>
+      <button type="button" class="mission-bp-btn" id="mission-open-leaderboard">🏆 VIEW LEADERBOARD &amp; PERSONAL BEST</button>
     </section>
 
     <footer class="mission-actions">
@@ -388,7 +417,7 @@ export function showEndMissionModal({
           ? `
         <button type="button" class="mission-btn victory-primary" id="mission-primary-btn">
           <span>PLAY NEXT MISSION</span>
-          <small>NEW CITY SECTOR</small>
+          <small>${nextLevelLabel ? escapeHtml(nextLevelLabel) : 'NEW CITY SECTOR'}</small>
         </button>
         <button type="button" class="mission-btn victory-secondary" id="mission-secondary-btn">
           <span>REPLAY FOR HIGHER RANK</span>
@@ -476,6 +505,11 @@ export function showEndMissionModal({
   card.querySelector('#mission-open-gallery')?.addEventListener('click', () => {
     playSfx?.('click');
     onOpenGallery?.();
+  });
+
+  card.querySelector('#mission-open-leaderboard')?.addEventListener('click', () => {
+    playSfx?.('click');
+    onOpenLeaderboard?.();
   });
 
   return () => closeAndCleanup();
