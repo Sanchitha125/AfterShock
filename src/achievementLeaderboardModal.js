@@ -39,7 +39,7 @@ export function showAchievementLeaderboardModal({
 
   const render = (boardState = latestState) => {
     latestState = boardState;
-    const { profile, badges, rows, mode, modeLabel } = boardState;
+    const { profile, badges, rows, mode, modeLabel, hasRemotePeers } = boardState;
     const liveCount = rows.filter((r) => r.isLive).length;
     const unlockedCount = badges.filter((b) => b.unlocked).length;
 
@@ -161,7 +161,12 @@ export function showAchievementLeaderboardModal({
                   .join('')}
               </tbody>
             </table>
-          </div>`
+          </div>
+          ${
+            !hasRemotePeers
+              ? '<div class="lb-callsign-bar" style="justify-content:center;text-align:center;font:600 10.5px/1.4 \'DM Mono\',monospace;color:#7dd3fc">NO LIVE PEERS CONNECTED YET · SHOWING YOUR REAL LOCAL RECORDS ONLY</div>'
+              : ''
+          }`
         }
       </div>
 

@@ -49,64 +49,6 @@ export const ACHIEVEMENT_DEFS = [
   },
 ];
 
-const DEMO_RIVAL_ENTRIES = [
-  {
-    playerId: 'rival_aria_npu',
-    callsign: 'CMDR_ARIA',
-    score: 94,
-    citizenSafety: 96,
-    rank: 'S',
-    engine: 'Intel Core Ultra NPU',
-    status: 'MISSION VICTORY',
-    isLive: true,
-    updatedAt: Date.now() - 18000,
-  },
-  {
-    playerId: 'rival_rohan_arc',
-    callsign: 'ROHAN_ARC',
-    score: 88,
-    citizenSafety: 92,
-    rank: 'S',
-    engine: 'Intel Arc iGPU + MLP',
-    status: 'PLAYING WAVE 3',
-    isLive: true,
-    updatedAt: Date.now() - 32000,
-  },
-  {
-    playerId: 'rival_meera_v',
-    callsign: 'MEERA_V',
-    score: 79,
-    citizenSafety: 87,
-    rank: 'A',
-    engine: 'WebGL On-Device',
-    status: 'PLAYING WAVE 2',
-    isLive: true,
-    updatedAt: Date.now() - 45000,
-  },
-  {
-    playerId: 'rival_vikram_k',
-    callsign: 'VIKRAM_K',
-    score: 71,
-    citizenSafety: 81,
-    rank: 'A',
-    engine: 'Intel i5 + ONNX MLP',
-    status: 'REBUILDING SECTOR',
-    isLive: false,
-    updatedAt: Date.now() - 180000,
-  },
-  {
-    playerId: 'rival_tara_99',
-    callsign: 'TARA_99',
-    score: 62,
-    citizenSafety: 74,
-    rank: 'B',
-    engine: 'WebGL On-Device',
-    status: 'PLAYING WAVE 1',
-    isLive: false,
-    updatedAt: Date.now() - 420000,
-  },
-];
-
 function scoreToRank(score) {
   if (score >= 85) return 'S';
   if (score >= 68) return 'A';
@@ -269,12 +211,11 @@ function mergeLeaderboardRows() {
   const localRows = safeReadJson(LOCAL_BOARD_KEY, []);
   const byId = new Map();
 
-  for (const demo of DEMO_RIVAL_ENTRIES) {
-    byId.set(demo.playerId, { ...demo });
-  }
   if (Array.isArray(localRows)) {
     for (const r of localRows) {
-      if (r && r.playerId) byId.set(r.playerId, { ...r });
+      if (r && r.playerId && !String(r.playerId).startsWith('rival_')) {
+        byId.set(r.playerId, { ...r });
+      }
     }
   }
   for (const [id, r] of remoteEntries.entries()) {
@@ -285,7 +226,7 @@ function mergeLeaderboardRows() {
     byId.set(id, { ...prev, ...p, isLive: true });
   }
 
-  // Ensure current player always appears with "YOU" marker
+  // Ensure current player always appears with their real recorded stats
   const cur = byId.get(profile.playerId) || updateLocalPlayerRow(profile);
   byId.set(profile.playerId, { ...cur, isSelf: true, isLive: true });
 
@@ -301,10 +242,18 @@ export function isSupabaseConfigured() {
 
 export function getLeaderboardState() {
   const profile = getPlayerProfile();
+  const rows = mergeLeaderboardRows();
+  const hasRemotePeers =
+    supabaseConnected || remoteEntries.size > 0 || [...presenceEntries.keys()].some((id) => id !== profile.playerId);
   return {
-    mode: supabaseConnected ? 'supabase-live' : 'local-demo',
-    modeLabel: supabaseConnected ? 'LIVE NETWORK SYNC' : 'LOCAL / DEMO RANKINGS',
-    rows: mergeLeaderboardRows(),
+    mode: supabaseConnected ? 'supabase-live' : 'local-only',
+    modeLabel: supabaseConnected
+      ? 'LIVE NETWORK SYNC'
+      : hasRemotePeers
+        ? 'LOCAL PEER SESSION SYNC'
+        : 'LOCAL PLAYER DATA ONLY',
+    hasRemotePeers,
+    rows,
     profile,
     badges: getBadgeProgressList(profile),
   };
