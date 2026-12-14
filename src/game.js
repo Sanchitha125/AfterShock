@@ -5169,7 +5169,7 @@ function openEndMissionScreen(outcome,{reason='goals',snapshot=null,preLayout=nu
   onEarnGrant:()=>{
    openIntelGrantMiniGame(
     500,
-    'RECOVERY GRANT: Clear this 1-minute challenge to rebuild with +₹500 Cr extra funds!',
+    'RECOVERY GRANT: Clear this 1-minute challenge to rebuild with +₹500 extra funds!',
     amount=>{
      restartMissionClean({bonusFunds:amount});
      playSfx('coin');

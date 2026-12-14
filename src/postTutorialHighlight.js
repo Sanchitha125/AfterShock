@@ -26,7 +26,7 @@ export function showPostTutorialHighlight({ durationMs = HIGHLIGHT_DURATION_MS, 
 
   const fundsRing = document.createElement('div');
   fundsRing.className = 'post-hl-ring';
-  fundsRing.innerHTML = '<span class="post-hl-ring-tag below">▲ EARN +₹500 Cr INTEL GRANT HERE</span>';
+  fundsRing.innerHTML = '<span class="post-hl-ring-tag below">▲ EARN +₹500 INTEL GRANT HERE</span>';
 
   const perfRing = document.createElement('div');
   perfRing.className = 'post-hl-ring';
@@ -54,7 +54,7 @@ export function showPostTutorialHighlight({ durationMs = HIGHLIGHT_DURATION_MS, 
     <div class="post-hl-items">
       <section class="post-hl-box">
         <div class="post-hl-box-head">⚡ INTEL EMERGENCY FUNDS</div>
-        <p>Short on treasury while expanding or building defenses? Click <b>⚡ EARN INTEL GRANT (+₹500 Cr)</b> at the top bar to play the <b>Intel Power-Up Rescue</b> mini-game and earn instant bonus funds!</p>
+        <p>Short on treasury while expanding or building defenses? Click <b>+ EARN INTEL GRANT (+₹500)</b> at the top bar to play the <b>Intel Power-Up Rescue</b> mini-game and earn instant bonus funds!</p>
       </section>
 
       <section class="post-hl-box">

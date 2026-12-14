@@ -430,7 +430,7 @@ export function showEndMissionModal({
         </button>
         <button type="button" class="mission-btn defeat-secondary" id="mission-secondary-btn">
           <span>EARN INTEL GRANT</span>
-          <small>(+₹500 Cr BONUS FUNDS)</small>
+          <small>(+₹500 BONUS FUNDS)</small>
         </button>`
       }
     </footer>
