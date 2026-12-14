@@ -4566,10 +4566,27 @@ function showModelHud(){const catalog=modelCache.catalog||[];if(!catalog.length)
 function renderTools(){
  const list=$('#tool-list');list.innerHTML='';
  if(state.tab==='models'){
-  const count=modelCache.catalog?.length||0;
-  const b=document.createElement('button');b.className='model-hud-open';
-  b.innerHTML=`<span>◈</span><b>OPEN 3D MODEL HUD</b><small>${count||27} MODELS · CATEGORIZED</small>`;
-  b.onclick=()=>{playSfx('modal');showModelHud()};list.append(b);return;
+  const catalog=modelCache.catalog||[];
+  const b=document.createElement('button');b.className='model-hud-open';b.style.flex='0 0 auto';
+  b.innerHTML=`<span>◈</span><b>OPEN 3D MODEL HUD</b><small>${catalog.length||27} MODELS · 3D PREVIEW &amp; SEARCH</small>`;
+  b.onclick=()=>{playSfx('modal');showModelHud()};list.append(b);
+  catalog.forEach(item=>{
+   const id=`model:${item.id}`,cost=allTools[id]?.cost||item.customCost||item.roadCost||300;
+   const card=document.createElement('button');
+   card.className=`tool-card${state.selected===id?' selected':''}`;
+   card.dataset.tool=id;
+   const icon=item.roadPart?'🛣️':item.category==='houses'?'🏠':item.category==='school'?'🎓':item.category==='shops-and-restaurants'?'🏪':'◈';
+   card.innerHTML=`<div class="tool-top"><span class="tool-icon">${icon}</span><div class="tool-meta"><b>${item.name}</b><small class="tool-cost">₹ ${cost.toLocaleString('en-IN')}</small></div></div><p class="tool-desc">${item.desc||`3D model · ${item.category.replaceAll('-',' ')}`}</p>`;
+   card.onclick=()=>{
+    playSfx('click');
+    state.selected=id;state.buildingRotation=0;setEditAction('add');
+    $$('.tool-card').forEach(x=>x.classList.toggle('selected',x.dataset.tool===id));
+    updateModeUI();updatePlacementGhost(hoverTile);
+    toast(`${item.name} selected · ₹ ${cost.toLocaleString('en-IN')}`);
+   };
+   list.append(card);
+  });
+  return;
  }
  tools[state.tab].forEach(t=>{
   const b=document.createElement('button');

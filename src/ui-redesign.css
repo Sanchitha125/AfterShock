@@ -53,14 +53,16 @@
 }
 
 .hdr-brand-row .brand-small {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 0;
+  row-gap: 2px;
   font-family: 'Barlow Condensed', sans-serif;
   font-weight: 900;
   font-size: 24px;
-  line-height: 0.9;
-  letter-spacing: 0.05em;
+  line-height: 0.92;
+  letter-spacing: 0.04em;
   color: #e6fbff;
 }
 .hdr-brand-row .brand-small span {
@@ -68,6 +70,7 @@
   text-shadow: 0 0 18px rgba(34, 211, 238, 0.45);
 }
 .hdr-brand-row .brand-small small {
+  grid-column: 1 / -1;
   font: 700 8px/1.2 var(--ui-num);
   letter-spacing: 0.14em;
   color: var(--ui-muted);
@@ -344,6 +347,12 @@
   display: flex;
   flex-direction: column;
   gap: 9px;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+.left-panel > *,
+.right-panel > * {
+  flex-shrink: 0 !important;
 }
 
 .left-panel .panel-head,
@@ -391,14 +400,18 @@
 .left-panel .tool-list {
   display: flex !important;
   flex-direction: column !important;
-  gap: 7px !important;
-  flex: 1 1 auto;
-  min-height: 220px;
-  overflow-y: auto;
-  padding-right: 2px;
+  gap: 8px !important;
+  flex: 1 1 280px !important;
+  min-height: 280px !important;
+  overflow-y: auto !important;
+  padding-right: 3px;
 }
 
 .left-panel .tool-card {
+  flex: 0 0 auto !important;
+  min-height: max-content !important;
+  height: auto !important;
+  overflow: visible !important;
   border-radius: 12px !important;
   border: 1px solid var(--ui-border) !important;
   background: var(--ui-card) !important;
@@ -680,14 +693,16 @@
 
 /* 4. RIGHT INSPECTOR PANEL (CITY STATUS) */
 .right-panel .campaign-goals {
+  flex: 0 0 auto !important;
   border-top: 0 !important;
   margin-top: 0 !important;
   padding: 10px 11px !important;
   border-radius: 12px;
   border: 1px solid var(--ui-border);
   background: var(--ui-card);
-  max-height: 215px;
-  overflow-y: auto;
+  min-height: 150px;
+  max-height: 245px !important;
+  overflow-y: auto !important;
 }
 
 .goals-prog-bar {
