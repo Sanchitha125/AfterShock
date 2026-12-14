@@ -319,15 +319,21 @@ function renderCellSvg(cell) {
  return '';
 }
 
-export function openDrainagePipeMiniGame({ buildingLabel = 'DRAINAGE', floodedCount = 0, playSound, onSolved, onInspect } = {}) {
+export function openDrainagePipeMiniGame({ buildingLabel = 'DRAINAGE', floodedCount = 0, playSound, onSolved, onInspect, onClose } = {}) {
  const root = document.getElementById('modal-root');
  if (!root) return;
 
  let stage = 1;
+ let closed = false;
  let puzzle = generatePipePuzzle(stage);
  evaluateFlow(puzzle.grid, puzzle.srcCol, puzzle.dstCol, puzzle.rows, puzzle.cols);
 
- const close = () => { root.innerHTML = ''; };
+ const close = () => {
+  if (closed) return;
+  closed = true;
+  root.innerHTML = '';
+  onClose?.();
+ };
 
  const computeStars = () => {
   if (puzzle.moves <= puzzle.parMoves + 2) return 3;

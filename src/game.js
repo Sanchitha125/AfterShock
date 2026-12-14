@@ -7,14 +7,26 @@ import './intro.css';
 import './game.css';
 import './intel-chip.css';
 import './intel-rescue.css';
+import './end-mission.css';
+import './blueprint-gallery.css';
 import './story-comic.css';
 import './tutorial-coach.css';
+import './post-tutorial-highlight.css';
 import { openDrainagePipeMiniGame } from './pipeMinigame.js';
 import { launchIntelChipPuzzle } from './intelChipPuzzle.js';
 import { launchIntelPowerUpRescue } from './intelRescueGame.js';
+import { showEndMissionModal } from './endMissionModal.js';
+import {
+ saveCityBlueprint,
+ captureCanvasThumbnail,
+ captureCanvasPngDataUrl,
+ downloadDataUrlAsPng,
+} from './cityBlueprintStorage.js';
+import { showSavedCitiesGalleryModal } from './savedCitiesGalleryModal.js';
 import { detectHardwareProfile, runBatchInference, runIntelBenchmark } from './intelAiEngine.js';
 import { launchIntroComicStory } from './storyComic.js';
 import { launchGameBasicsTutorial, notifyGameTutorial } from './tutorialCoach.js';
+import { showPostTutorialHighlight, HIGHLIGHT_DURATION_MS } from './postTutorialHighlight.js';
 
 const $=(s)=>document.querySelector(s), $$=(s)=>[...document.querySelectorAll(s)];
 const GRID=12,TILE=1.12,HALF=(GRID-1)/2;
@@ -39,7 +51,7 @@ const districtDefs={
  oldtown:{name:'Bazaar Purana',cost:5800,risk:{rain:35,quake:75,tsunami:20},tiles:[[0,8,5,9]],color:'#8da77e'}
 };
 const LEVEL_TILE_COST=40,LEVEL_CHUNK_COST=1200;
-const state={player:'',city:'',money:12000,residents:0,visitors:0,population:0,trust:55,day:1,gameMinutes:480,campaignRemaining:600,campaignWarningShown:false,campaignEnded:false,rainMode:'auto',rainLevel:'clear',buildings:new Map(),unlocked:new Set(['central','0,0']),leveledTiles:new Set(),mode:'edit',editAction:'add',movingBuilding:null,selected:null,homeVariant:'small',roadVariant:'auto',buildingRotation:0,tab:'city',waterSolved:false,disasterDay:30,nextDisaster:'rain',peakPopulation:0,deaths:0,survived:0,lastEvaluation:null,departures:0,damaged:0,score:0,disasters:0,simulationPaused:false,tutorialRewardGranted:false,intelHubAcquired:false,intelHubBuffs:{openvinoCooldownMultiplier:1,forecastAccuracyBonus:0,freeEmergencyDrones:0}};
+const state={player:'',city:'',money:12000,residents:0,visitors:0,population:0,trust:55,day:1,gameMinutes:480,campaignRemaining:600,campaignWarningShown:false,campaignEnded:false,rainMode:'auto',rainLevel:'clear',buildings:new Map(),unlocked:new Set(['central','0,0']),leveledTiles:new Set(),mode:'edit',editAction:'add',movingBuilding:null,selected:null,homeVariant:'small',roadVariant:'auto',buildingRotation:0,tab:'city',waterSolved:false,disasterDay:30,nextDisaster:'rain',peakPopulation:0,deaths:0,survived:0,lastEvaluation:null,departures:0,damaged:0,score:0,disasters:0,isPaused:false,isIntelHubPuzzleOpen:false,isGrantModalOpen:false,isDrainagePuzzleOpen:false,simulationPaused:false,tutorialRewardGranted:false,intelHubAcquired:false,intelHubBuffs:{openvinoCooldownMultiplier:1,forecastAccuracyBonus:0,freeEmergencyDrones:0}};
 const tools={
  city:[
   ['home','🏠','Homes',650,'Residential capacity (40–260). Consumes power & water along roads.'],
@@ -2578,15 +2590,76 @@ function updatePlacementGhost(t){
 function addStarterCity(){
  // Start with empty city land near the highway so growth and visitors scale organically as the player builds.
 }
+let simPauseStartedAt=null,simPausedAccumMs=0;
+function isAnyMiniGameOpen(){
+ return Boolean(state.isIntelHubPuzzleOpen||state.isGrantModalOpen||state.isDrainagePuzzleOpen);
+}
+function updatePauseHudBadge(){
+ const badge=$('#pause-hud-badge');
+ if(!badge)return;
+ const paused=Boolean(state.simulationPaused);
+ badge.classList.toggle('hidden',!paused);
+ if(paused){
+  badge.textContent=isAnyMiniGameOpen()?'⏸ CITY PAUSED — MINI-GAME ACTIVE':'⏸ CITY PAUSED';
+ }
+}
+function shiftSimulationTimersBy(pauseDelta,now){
+ if(pauseDelta<=0)return;
+ if(lastCycleFrame)lastCycleFrame+=pauseDelta;else lastCycleFrame=now;
+ if(lastCampaignFrame)lastCampaignFrame+=pauseDelta;else lastCampaignFrame=now;
+ if(lastTrafficFrame)lastTrafficFrame+=pauseDelta;else lastTrafficFrame=now;
+ if(lastPeopleFrame)lastPeopleFrame+=pauseDelta;else lastPeopleFrame=now;
+ if(lastArrivalTime)lastArrivalTime+=pauseDelta;else lastArrivalTime=now;
+ if(lastCrashAt)lastCrashAt+=pauseDelta;
+ if(lastCarSpawnAt)lastCarSpawnAt+=pauseDelta;
+ if(lastPuddleRender)lastPuddleRender+=pauseDelta;
+ if(activeDisaster){
+  if(activeDisaster.warningStart)activeDisaster.warningStart+=pauseDelta;
+  if(activeDisaster.startTime)activeDisaster.startTime+=pauseDelta;
+  if(activeDisaster.lastFrame)activeDisaster.lastFrame+=pauseDelta;
+  if(activeDisaster.lastAlarmAt)activeDisaster.lastAlarmAt+=pauseDelta;
+ }
+ if(meteorEvent){
+  if(meteorEvent.start)meteorEvent.start+=pauseDelta;
+  if(meteorEvent.lastFrame)meteorEvent.lastFrame+=pauseDelta;
+  if(meteorEvent.impactAt)meteorEvent.impactAt+=pauseDelta;
+ }
+ if(celebrationState){
+  if(celebrationState.start)celebrationState.start+=pauseDelta;
+  if(celebrationState.lastFrame)celebrationState.lastFrame+=pauseDelta;
+  if(celebrationState.lastRocketAt)celebrationState.lastRocketAt+=pauseDelta;
+ }
+ if(audioState?.ambient){
+  if(audioState.ambient.lastDropAt)audioState.ambient.lastDropAt+=pauseDelta;
+  if(audioState.ambient.lastAmbientThunderAt)audioState.ambient.lastAmbientThunderAt+=pauseDelta;
+  if(audioState.ambient.lastPassAt)audioState.ambient.lastPassAt+=pauseDelta;
+ }
+}
+function syncSimulationPauseState(){
+ const nextPaused=Boolean(state.isPaused||isAnyMiniGameOpen());
+ const wasPaused=Boolean(state.simulationPaused);
+ if(nextPaused&&!wasPaused){
+  simPauseStartedAt=performance.now();
+  state.simulationPaused=true;
+ }else if(!nextPaused&&wasPaused){
+  const now=performance.now();
+  const pauseDelta=simPauseStartedAt!==null?Math.max(0,now-simPauseStartedAt):0;
+  simPauseStartedAt=null;
+  simPausedAccumMs+=pauseDelta;
+  shiftSimulationTimersBy(pauseDelta,now);
+  state.simulationPaused=false;
+ }else{
+  state.simulationPaused=nextPaused;
+ }
+ updatePauseHudBadge();
+}
 function resumeSimulationAfterIntelPuzzle(){
- state.simulationPaused=false;
- lastCycleFrame=performance.now();
- lastCampaignFrame=lastCycleFrame;
- lastTrafficFrame=lastCycleFrame;
- lastPeopleFrame=lastCycleFrame;
+ state.isIntelHubPuzzleOpen=false;
+ syncSimulationPauseState();
 }
 function startIntelHubPuzzle(c,r){
- state.simulationPaused=true;
+ state.isIntelHubPuzzleOpen=true;
+ syncSimulationPauseState();
  clearPlacementGhost();
  launchIntelChipPuzzle({
   locationLabel:`(${c+1}, ${r+1})`,
@@ -2934,7 +3007,7 @@ function checkWinLoss(fromDisasterOrAdvance=false){
  if(fromDisasterOrAdvance&&state.population<=0&&state.deaths+state.departures>0&&getStats().totalCapacity>0){
   state.campaignEnded=true;
   playSfx('collapse');
-  openModal('CITY ABANDONED','<p>All residents left or were lost before the city could recover.</p>',[{label:'START A NEW CITY',primary:true,run:()=>location.reload()}]);
+  openEndMissionScreen('defeat',{reason:'abandoned',snapshot:captureMissionMetrics('defeat'),preLayout:captureCityLayoutSnapshot(),preThumb:captureCityThumbnailNow(),prePng:captureCityPngNow()});
   return true;
  }
  if(campaignGoals().every(g=>g.done)){
@@ -3385,7 +3458,7 @@ function updateAmbientAudio(now){
   [amb.rainPatter,amb.rainWash,amb.windBed,amb.trafficHum,amb.oceanSurf].forEach(ch=>ch.gain.gain.setTargetAtTime(0,t,.12));
   return;
  }
- const pauseScale=state.simulationPaused?.22:1;
+ const pauseScale=state.simulationPaused?0:1;
  const camDist=camera&&controls?camera.position.distanceTo(controls.target):18;
  const zoomPresence=THREE.MathUtils.clamp(1.22-(camDist-7)/36,.52,1.18);
  const naturalRain=typeof rainSim!=='undefined'&&rainSim?rainSim.intensity:0;
@@ -4357,10 +4430,16 @@ function launchDrainagePipeGame(b){
  if(!b)return;
  const floodedCount=[...state.buildings.values()].filter(x=>x.status!=='destroyed'&&(x.waterDepth||0)>.08).length;
  playSfx('modal');
+ state.isDrainagePuzzleOpen=true;
+ syncSimulationPauseState();
  openDrainagePipeMiniGame({
   buildingLabel:`${allTools[b.id]?.name||'DRAINAGE'} (${b.c+1}, ${b.r+1})`,
   floodedCount,
   playSound:name=>playSfx(name),
+  onClose:()=>{
+   state.isDrainagePuzzleOpen=false;
+   syncSimulationPauseState();
+  },
   onInspect:()=>showBuildingModal(b),
   onSolved:()=>{
    state.waterSolved=true;
@@ -4439,7 +4518,7 @@ function showBuildingModal(b){
 }
 function replaceModelIfGLB(b){if(b.id.startsWith('model:')){b.mesh.clear();const item=modelCache.catalog?.find(entry=>entry.toolId===b.id);if(item?.roadPart)addRoadPart(b.mesh,item.roadPart);else if(item)addCatalogModel(b.mesh,item.path)}else if(b.id==='home')replaceModel(b.mesh,'home',b.variant||'small');else if(b.id==='road'){b.mesh.clear();addRoadPart(b.mesh,b.resolvedPart||roadTypes[b.variant||'straight']?.part||'Road_Straight')}else if(b.id==='hospital'){b.mesh.clear();replaceModel(b.mesh,'hospital')}}
 
-function closeModal(){clearHousePreviews();clearModelPreviews();$('#modal-root').innerHTML=''}
+function closeModal(){clearHousePreviews();clearModelPreviews();$('#modal-root').innerHTML='';if(state.isDrainagePuzzleOpen){state.isDrainagePuzzleOpen=false;syncSimulationPauseState()}}
 function openModal(title,body,actions=[]){const root=$('#modal-root');clearHousePreviews();clearModelPreviews();root.innerHTML=`<div class="modal-backdrop"><div class="modal"><div class="modal-head"><h3>${title}</h3><button class="modal-close">×</button></div><div class="modal-body">${body}</div><div class="modal-actions"></div></div></div>`;root.querySelector('.modal-close').onclick=closeModal;root.querySelector('.modal-backdrop').onclick=e=>{if(e.target.classList.contains('modal-backdrop'))closeModal()};actions.forEach((a,i)=>{const button=document.createElement('button');button.textContent=a.label;if(a.primary)button.className='confirm';if(a.className)button.classList.add(a.className);button.onclick=()=>{const close=a.run?a.run():true;if(close!==false)closeModal()};root.querySelector('.modal-actions').append(button)})}
 function toast(msg,duration=2600,isBad=false){const t=$('#toast');t.textContent=msg;t.classList.toggle('toast-bad',Boolean(isBad));t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>{t.classList.remove('show','toast-bad')},duration)}
 let housePreviewRenderers=[];
@@ -4620,12 +4699,333 @@ function updateCelebration(now){
  }
  if(!celebrationState.modalShown&&now-celebrationState.start>3800){
   celebrationState.modalShown=true;
-  const s=getStats();
-  openModal('🎆 CITY CELEBRATION // ALL GOALS ACHIEVED!',`<div class="disaster-result" style="border-color:#ffd44d;background:#102b28"><small>MISSION COMPLETE · CITIZEN HAPPINESS 100%</small><br><strong style="color:#ffd44d">${(state.city||'YOUR CITY').toUpperCase()} THRIVES!</strong><p>City Value ${s.cityValue.toLocaleString('en-IN')} · Population ${state.population.toLocaleString('en-IN')} · Intel Offices ${s.intelCount}</p></div><p>Every goal was completed within the campaign timer! The city lights, crackers, and citizens are celebrating your leadership.</p>`,[{label:'CONTINUE SANDBOX',run:()=>{state.campaignEnded=false;$('#event-banner')?.classList.add('hidden');return true}},{label:'BACK TO MENU',primary:true,run:()=>location.reload()}]);
+  openEndMissionScreen('victory',{reason:'goals'});
  }
+}
+function captureMissionMetrics(outcome='victory'){
+ const s=getStats();
+ const totalBuildings=state.buildings.size;
+ let intactCount=0;
+ for(const b of state.buildings.values()){if(b.status==='operational')intactCount++}
+ const infraSavedPct=totalBuildings>0?Math.round((intactCount/totalBuildings)*100):(outcome==='victory'?100:0);
+ const totalLives=(state.survived||0)+(state.deaths||0);
+ let citizenSafetyPct;
+ if(totalLives>0){
+  citizenSafetyPct=Math.max(10,Math.min(100,Math.round(((state.survived||0)/totalLives)*100)));
+ }else if(outcome==='victory'){
+  citizenSafetyPct=Math.max(86,Math.min(100,Math.round(78+s.resilience*.16+(state.trust||55)*.06)));
+ }else{
+  citizenSafetyPct=Math.max(24,Math.min(76,Math.round(32+s.resilience*.35+(state.trust||20)*.14)));
+ }
+ const hw=detectHardwareProfile(renderer?.getContext());
+ const bench=runIntelBenchmark(800);
+ const latencyMs=Math.max(.4,Number(bench.singleMs||1.8));
+ const engineLabel=/intel/i.test(hw.gpu)?`NPU / ${hw.gpu.replace(/^Intel\s*/i,'').slice(0,16)} · ${hw.cores}C`:`NPU / CPU · ${hw.cores}C ACTIVE`;
+ const timeBonus=outcome==='victory'?Math.min(10,Math.round((state.campaignRemaining||0)/60)):0;
+ const score=Math.max(0,Math.min(100,Math.round(citizenSafetyPct*.42+infraSavedPct*.3+Math.min(100,s.resilience)*.2+timeBonus)));
+ return{
+  s,
+  citizenSafetyPct,
+  infraSavedPct,
+  infraDetail:totalBuildings>0?`${intactCount}/${totalBuildings} INTACT`:'NO GRID DEPLOYED',
+  latencyMs,
+  engineLabel,
+  score
+ };
+}
+function buildRecoveryInsight(reason,s){
+ if(!state.intelHubAcquired&&(s.intelCount||0)===0){
+  return 'Intel AI Insight: Unlock the Intel AI Hub earlier to slash flood prediction cooldowns by 50% and receive +₹2,000 dividends every 3 days!';
+ }
+ if(!(s.counts?.drain||s.counts?.pump)||!state.waterSolved){
+  return 'Intel AI Insight: Deploy Smart Storm Drains in low-lying sectors earlier and solve the pipe puzzle so floodwater clears before roads wash out!';
+ }
+ if(!(s.counts?.shelter)){
+  return 'Intel AI Insight: Build Safe Shelters near residential homes so citizens evacuate safely during calamity alarms!';
+ }
+ if(!(s.counts?.seawall)){
+  return 'Intel AI Insight: Line your eastern coastline with auto-connecting Sea Walls and Wetlands to blunt coastal storm surges!';
+ }
+ if((s.power||0)<50||(s.water||0)<50){
+  return 'Intel AI Insight: Connect Power Stations and Water Tanks to every home and market via continuous roads to boost growth!';
+ }
+ if(reason==='meteor'){
+  return 'Intel AI Insight: Link Homes and Trade Markets directly to the entry highway early to reach 10,000 City Value and 500+ Population before the timer expires!';
+ }
+ return 'Intel AI Insight: Balance Hospitals, Fire Stations, and Green Parks near dense blocks to push Resilience above 50!';
+}
+function clearCelebrationAndMeteorEffects(){
+ celebrationState=null;
+ meteorEvent=null;
+ disasterShake.set(0,0,0);
+ if(effectsGroup)effectsGroup.clear();
+ $('#event-banner')?.classList.add('hidden');
+}
+let activeEndMissionClose=null;
+function renderForCityCapture(){
+ if(!renderer||!scene||!camera)return;
+ const prevGhost=placementGhost?.visible;
+ if(placementGhost)placementGhost.visible=false;
+ renderer.render(scene,camera);
+ if(placementGhost&&prevGhost!==undefined)placementGhost.visible=prevGhost;
+}
+function captureCityThumbnailNow(){
+ return captureCanvasThumbnail(renderer?.domElement,renderForCityCapture);
+}
+function captureCityPngNow(){
+ return captureCanvasPngDataUrl(renderer?.domElement,renderForCityCapture);
+}
+function captureCityLayoutSnapshot(){
+ const buildings=[];
+ const counts={homes:0,roads:0,defense:0,utilities:0,hubs:0};
+ for(const b of state.buildings.values()){
+  if(b.status==='destroyed')continue;
+  buildings.push({
+   id:b.id,c:b.c,r:b.r,variant:b.variant,manualRot:b.manualRot??b.mesh?.rotation?.y??0,rotation:b.mesh?.rotation?.y||0,
+   paidCost:b.paidCost??0,hasSignal:Boolean(b.hasSignal),signalMode:b.signalMode||'auto',signalCost:b.signalCost||0,
+   hasLightDecor:Boolean(b.hasLightDecor),lightDecorId:b.lightDecorId||null,lightDecorRot:b.lightDecorRot||0,lightDecorCost:b.lightDecorCost||0
+  });
+  if(b.id==='home'||b.id==='hotel')counts.homes++;
+  else if(isRoadBuilding(b))counts.roads++;
+  else if(isSeaWallId(b.id)||isWetlandId(b.id)||b.id==='shelter'||b.id==='quake')counts.defense++;
+  else if(b.id==='intel'||b.id==='model:intel-office'||b.id==='market'||b.id==='model:city-market')counts.hubs++;
+  else counts.utilities++;
+ }
+ return{
+  layout:{unlocked:[...state.unlocked],leveledTiles:[...state.leveledTiles],waterSolved:Boolean(state.waterSolved),buildings},
+  summaryCounts:counts
+ };
+}
+function saveCurrentCityAsBlueprint({customName='',outcome='IN-PROGRESS',overrideLayout=null,overrideMetrics=null,overrideThumb=''}={}){
+ const snap=overrideLayout||captureCityLayoutSnapshot();
+ const metrics=overrideMetrics||captureMissionMetrics(outcome==='VICTORY'?'victory':'defeat');
+ const thumb=overrideThumb||captureCityThumbnailNow();
+ const res=saveCityBlueprint({
+  name:customName,
+  city:state.city||'Solara Bay',
+  commander:state.player||'Commander',
+  outcome,
+  stats:{
+   buildingsCount:snap.layout.buildings.length,
+   safetyPct:metrics.citizenSafetyPct,
+   resilienceScore:metrics.s?.resilience??0,
+   cityValue:metrics.s?.cityValue??0,
+   population:state.population,
+   intelCount:metrics.s?.intelCount??0,
+   day:state.day
+  },
+  summaryCounts:snap.summaryCounts,
+  thumbnail:thumb,
+  layout:snap.layout
+ });
+ if(res.ok)toast(`💾 Blueprint "${res.blueprint.name}" saved locally (${res.blueprint.stats.buildingsCount} structures)!`,3400);
+ else toast(res.error||'Could not save city blueprint',3000,true);
+ return res;
+}
+function saveCurrentCityPngSnapshot(customLabel='',overridePngDataUrl=''){
+ const dataUrl=overridePngDataUrl||captureCityPngNow();
+ if(!dataUrl)return false;
+ const fname=customLabel||`${state.city||'aftershock-city'}-day-${state.day}`;
+ const ok=downloadDataUrlAsPng(dataUrl,fname);
+ if(ok)toast(`🖼 Saved "${fname}.png" snapshot to your PC!`,3200);
+ return ok;
+}
+function loadBlueprintIntoSandbox(blueprint){
+ if(!blueprint?.layout)return;
+ activeEndMissionClose?.();
+ activeEndMissionClose=null;
+ restartMissionClean({bonusFunds:0,nextMission:false});
+ const d=blueprint.layout;
+ state.city=blueprint.city||state.city;
+ $('#hud-city').textContent=(state.city||'YOUR CITY').toUpperCase();
+ state.unlocked=new Set(['central','0,0',...(d.unlocked||[]).filter(id=>!id.includes(',')||isFrontChunkCoords(...id.split(',').map(Number)))]);
+ state.leveledTiles=new Set(d.leveledTiles||[]);
+ (d.buildings||[]).forEach(b=>{if(isFrontTile(b.c,b.r))state.leveledTiles.add(key(b.c,b.r))});
+ for(const tk of state.leveledTiles){
+  const [c,r]=tk.split(',').map(Number);
+  clearTileRocks(c,r);
+ }
+ updateLockedTiles();
+ state.campaignEnded=true;
+ (d.buildings||[]).forEach(b=>{
+  if(!isFrontTile(b.c,b.r))return;
+  placeBuilding(b.id,b.c,b.r,true,b.variant||(b.id==='road'?'auto':'small'),b.manualRot??b.rotation??0,b.paidCost??0);
+  const placed=state.buildings.get(key(b.c,b.r));
+  if(placed){
+   if(b.hasSignal)attachSignalToRoad(placed,b.signalMode||'auto',true,b.signalCost||0);
+   if(b.hasLightDecor&&b.lightDecorId)attachLightDecorToRoad(placed,b.lightDecorId,b.lightDecorRot||0,true,b.lightDecorCost||0);
+  }
+ });
+ state.waterSolved=Boolean(d.waterSolved);
+ state.campaignEnded=false;
+ syncPopulationToCapacity();
+ updateDayNightLighting(performance.now(),true);
+ updateUI();
+ refreshCampaignGoals();
+ syncPuddleAndUtilityMeshes(performance.now());
+ toast(`🗂 Blueprint "${blueprint.name}" loaded into Sandbox (${(d.buildings||[]).length} structures)!`,3800);
+}
+function openSavedCitiesGallery(opts={}){
+ playSfx('modal');
+ showSavedCitiesGalleryModal({
+  defaultName:opts.defaultName||'',
+  playSfx,
+  onSaveCurrentBlueprint:customName=>saveCurrentCityAsBlueprint({
+   customName,
+   outcome:opts.outcome||'IN-PROGRESS',
+   overrideLayout:opts.preLayout||null,
+   overrideMetrics:opts.snapshot||null,
+   overrideThumb:opts.preThumb||''
+  }),
+  onSaveCurrentSnapshotPng:label=>saveCurrentCityPngSnapshot(label||opts.defaultName||'',opts.prePng||''),
+  onLoadBlueprint:bp=>loadBlueprintIntoSandbox(bp),
+  onToast:(msg,bad)=>toast(msg,3200,Boolean(bad))
+ });
+}
+function restartMissionClean({bonusFunds=0,nextMission=false}={}){
+ activeEndMissionClose?.();
+ activeEndMissionClose=null;
+ closeModal();
+ document.querySelectorAll('.mission-end-backdrop,.rescue-backdrop,.bp-backdrop').forEach(el=>el.remove());
+ document.querySelectorAll('.post-hl-layer').forEach(el=>el._cleanup?.());
+ activeDisaster=null;
+ $('#world')?.querySelector('#disaster-vignette')?.remove();
+ clearCelebrationAndMeteorEffects();
+ rainSim=null;
+ rainPhaseTimer=0;
+ rainSeqIdx=0;
+ clearPlacementGhost();
+ [groundGroup,waterGroup,waterPuddleGroup,buildingGroup,peopleGroup,effectsGroup,vaporCoinGroup,trafficOverlayGroup,crashGroup,utilityOverlayGroup,weatherGroup,trafficGroup,aiVisionGroup].forEach(grp=>{
+  if(grp&&scene)scene.remove(grp);
+ });
+ aiVisionGroup=null;
+ aiVisionEnabled=false;
+ $('#ai-vision-btn')?.classList.remove('active');
+ state.money=12000+Math.max(0,Math.round(bonusFunds||0));
+ state.residents=0;
+ state.visitors=0;
+ state.population=0;
+ state.trust=55;
+ state.day=1;
+ state.gameMinutes=480;
+ state.campaignRemaining=600;
+ state.campaignWarningShown=false;
+ state.campaignEnded=false;
+ state.rainMode='auto';
+ state.rainLevel='clear';
+ state.buildings.clear();
+ state.unlocked=new Set(['central','0,0']);
+ state.leveledTiles.clear();
+ state.movingBuilding=null;
+ state.selected=null;
+ state.waterSolved=false;
+ state.disasterDay=30;
+ state.nextDisaster='rain';
+ state.peakPopulation=0;
+ state.deaths=0;
+ state.survived=0;
+ state.lastEvaluation=null;
+ state.departures=0;
+ state.damaged=0;
+ state.score=0;
+ state.disasters=0;
+ state.isPaused=false;
+ state.isIntelHubPuzzleOpen=false;
+ state.isGrantModalOpen=false;
+ state.isDrainagePuzzleOpen=false;
+ simPauseStartedAt=null;
+ simPausedAccumMs=0;
+ syncSimulationPauseState();
+ state.intelHubAcquired=false;
+ state.intelHubBuffs={openvinoCooldownMultiplier:1,forecastAccuracyBonus:0,freeEmergencyDrones:0};
+ if(nextMission){
+  state.sectorIndex=(state.sectorIndex||1)+1;
+  const baseCity=(state.city||'Solara Bay').replace(/\s+·\s+SECTOR\s+\d+$/i,'');
+  state.city=`${baseCity} · SECTOR ${state.sectorIndex}`;
+ }
+ $('#hud-city').textContent=(state.city||'YOUR CITY').toUpperCase();
+ $('#campaign-warning')?.classList.add('hidden');
+ initStarterLeveledTiles();
+ createWorld();
+ if(camera&&controls){
+  camera.position.set(0,15.5,20.5);
+  controls.target.set(0,0,.5);
+  controls.update();
+ }
+ const now=performance.now();
+ lastCampaignFrame=now;
+ lastCycleFrame=now;
+ lastTrafficFrame=now;
+ lastPeopleFrame=now;
+ lastArrivalTime=now;
+ lastCampaignDisplay=-1;
+ renderTools();
+ updateModeUI();
+ updateDayNightLighting(now,true);
+ updateUI();
+ refreshCampaignGoals();
+ toast(bonusFunds>0?`⚡ Fresh mission started with +₹${bonusFunds.toLocaleString('en-IN')} Intel Grant!`:nextMission?`🚀 Welcome to ${(state.city||'New Sector').toUpperCase()}!`:'🔄 Mission reset — rebuild stronger, Commander!',3600);
+}
+function openEndMissionScreen(outcome,{reason='goals',snapshot=null,preLayout=null,preThumb='',prePng=''}={}){
+ const metrics=snapshot||captureMissionMetrics(outcome);
+ const recoveryTip=outcome==='defeat'?buildRecoveryInsight(reason,metrics.s):'';
+ const outcomeTag=outcome==='victory'?'VICTORY':'DEFEAT';
+ const savedLayoutSnap=preLayout||captureCityLayoutSnapshot();
+ const savedThumb=preThumb||captureCityThumbnailNow();
+ const savedPng=prePng||captureCityPngNow();
+ activeEndMissionClose=showEndMissionModal({
+  outcome,
+  cityName:state.city||'YOUR CITY',
+  commanderName:state.player||'COMMANDER',
+  stats:metrics,
+  recoveryTip,
+  playSfx,
+  onSaveBlueprint:()=>saveCurrentCityAsBlueprint({
+   outcome:outcomeTag,
+   overrideLayout:savedLayoutSnap,
+   overrideMetrics:metrics,
+   overrideThumb:savedThumb
+  }),
+  onSaveSnapshotPng:()=>saveCurrentCityPngSnapshot(`${state.city||'city'}-${outcomeTag.toLowerCase()}`,savedPng),
+  onOpenGallery:()=>openSavedCitiesGallery({
+   outcome:outcomeTag,
+   snapshot:metrics,
+   preLayout:savedLayoutSnap,
+   preThumb:savedThumb,
+   prePng:savedPng
+  }),
+  onCleanup:()=>{
+   activeEndMissionClose=null;
+   if(outcome==='victory')clearCelebrationAndMeteorEffects();
+   else disasterShake.set(0,0,0);
+  },
+  onPlayNext:()=>restartMissionClean({nextMission:true}),
+  onReplay:()=>restartMissionClean({nextMission:false}),
+  onContinueSandbox:()=>{
+   clearCelebrationAndMeteorEffects();
+   state.campaignEnded=false;
+   updateUI();
+  },
+  onTryAgain:()=>restartMissionClean({nextMission:false}),
+  onEarnGrant:()=>{
+   openIntelGrantMiniGame(
+    500,
+    'RECOVERY GRANT: Clear this 1-minute challenge to rebuild with +₹500 Cr extra funds!',
+    amount=>{
+     restartMissionClean({bonusFunds:amount});
+     playSfx('coin');
+    },
+    ()=>openEndMissionScreen('defeat',{reason,snapshot:metrics,preLayout:savedLayoutSnap,preThumb:savedThumb,prePng:savedPng})
+   );
+  }
+ });
 }
 function triggerMeteorEnd(now){
  if(meteorEvent)return;
+ const preSnapshot=captureMissionMetrics('defeat');
+ const preLayout=captureCityLayoutSnapshot();
+ const preThumb=captureCityThumbnailNow();
+ const prePng=captureCityPngNow();
  state.campaignEnded=true;
  clearPlacementGhost();
  const banner=$('#event-banner');
@@ -4643,7 +5043,7 @@ function triggerMeteorEnd(now){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.2,.24,10,36),new THREE.MeshBasicMaterial({color:'#ff8e36',transparent:true,opacity:0}));
  ring.rotation.x=Math.PI/2;ring.position.set(endPos.x,.35,endPos.z);
  if(effectsGroup)effectsGroup.add(ring);
- meteorEvent={start:now,lastFrame:now,impactAt:null,phase:'falling',group,rock,ring,startPos,endPos,trail:[],modalShown:false};
+ meteorEvent={start:now,lastFrame:now,impactAt:null,phase:'falling',group,rock,ring,startPos,endPos,trail:[],modalShown:false,preSnapshot,preLayout,preThumb,prePng};
  toast('☄️ Campaign timer expired! Huge meteor incoming!',3500);
 }
 function updateMeteorEvent(now){
@@ -4697,7 +5097,7 @@ function updateMeteorEvent(now){
   if(ip>=1&&!meteorEvent.modalShown){
    meteorEvent.modalShown=true;
    disasterShake.set(0,0,0);
-   openModal('☄️ METEOR IMPACT // TIME EXPIRED','<div class="disaster-result"><small>CAMPAIGN TIMER ENDED</small><br><strong>CITY OBLITERATED</strong><p>Time ran out before all city goals were completed. A massive meteor struck and destroyed everything.</p></div>',[{label:'BACK TO MENU',primary:true,run:()=>location.reload()}]);
+   openEndMissionScreen('defeat',{reason:'meteor',snapshot:meteorEvent.preSnapshot||captureMissionMetrics('defeat'),preLayout:meteorEvent.preLayout||null,preThumb:meteorEvent.preThumb||'',prePng:meteorEvent.prePng||''});
   }
  }
  for(let i=meteorEvent.trail.length-1;i>=0;i--){
@@ -4930,7 +5330,7 @@ function updateAiVisionOverlay(silent=false){
  }
  if(!silent)toast(`AI Digital Twin: ${results.length} tiles inferred in ${elapsedMs.toFixed(2)} ms (${ips.toLocaleString('en-IN')} inf/s)`,3200);
 }
-function animate(){requestAnimationFrame(animate);const now=performance.now();fpsFrames++;if(now-fpsLast>=500){const fps=Math.round((fpsFrames*1000)/(now-fpsLast));const fpsEl=$('#fps');if(fpsEl)fpsEl.textContent=String(fps);fpsFrames=0;fpsLast=now}if(!hardwarePopulated&&renderer){hardwarePopulated=true;const hw=detectHardwareProfile(renderer.getContext());if($('#device-label'))$('#device-label').textContent=hw.deviceLabel;if($('#ai-hardware'))$('#ai-hardware').textContent=hw.aiRuntime}updateOceanWaves(now);updateVaporCoins(now);updateAmbientAudio(now);updateMeteorEvent(now);updateCelebration(now);if(celebrationState||meteorEvent)updateDayNightLighting(now);if(!state.simulationPaused){updateActiveDisaster(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now)}if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
+function animate(){requestAnimationFrame(animate);const now=performance.now();fpsFrames++;if(now-fpsLast>=500){const fps=Math.round((fpsFrames*1000)/(now-fpsLast));const fpsEl=$('#fps');if(fpsEl)fpsEl.textContent=String(fps);fpsFrames=0;fpsLast=now}if(!hardwarePopulated&&renderer){hardwarePopulated=true;const hw=detectHardwareProfile(renderer.getContext());if($('#device-label'))$('#device-label').textContent=hw.deviceLabel;if($('#ai-hardware'))$('#ai-hardware').textContent=hw.aiRuntime}updateVaporCoins(now);updateAmbientAudio(now);if(!state.simulationPaused){const simNow=now-simPausedAccumMs;updateOceanWaves(simNow);updateMeteorEvent(now);updateCelebration(now);if(celebrationState||meteorEvent)updateDayNightLighting(now);updateActiveDisaster(now);tickGameClock(now);updateCampaignTimer(now);updateHighwayTraffic(now);updateCityPeople(now);tickHighwayInflow(now)}if(activePanKeys.size&&camera&&controls){const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();if(activePanKeys.has('w')||activePanKeys.has('arrowup'))move.add(forward);if(activePanKeys.has('s')||activePanKeys.has('arrowdown'))move.sub(forward);if(activePanKeys.has('d')||activePanKeys.has('arrowright'))move.add(right);if(activePanKeys.has('a')||activePanKeys.has('arrowleft'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(.38);camera.position.add(move);controls.target.add(move)}}clampCameraBounds();controls?.update();clampCameraBounds();if(renderer&&scene&&camera){const shaking=disasterShake.lengthSq()>0;if(shaking){camera.position.add(disasterShake);controls?.target?.add(disasterShake);camera.updateMatrixWorld()}renderer.render(scene,camera);if(shaking){camera.position.sub(disasterShake);controls?.target?.sub(disasterShake)}}}
 
 function setIntroProgress(value,status){const percent=Math.round(value);$('#loading-percent').textContent=`${percent}%`;$('#loading-status').textContent=status;$('#loading-bar').style.width=`${percent}%`}
 
@@ -4956,7 +5356,10 @@ function startGameBasicsTutorial(){
   city:state.city,
   state,
   playSfx,
-  onComplete:()=>grantTutorialReward()
+  onComplete:()=>{
+   grantTutorialReward();
+   showPostTutorialHighlight({durationMs:HIGHLIGHT_DURATION_MS,playSfx});
+  }
  });
 }
 $('#guide-btn')?.addEventListener('click',()=>{playSfx('click');startGameBasicsTutorial()});
@@ -4974,6 +5377,8 @@ $('#start-city').onclick=()=>{ensureAudioEngine();playSfx('purchase');state.play
 $$('.tab').forEach(b=>b.onclick=()=>{playSfx('click');state.tab=b.dataset.tab;$$('.tab').forEach(x=>x.classList.toggle('active',x===b));renderTools();if(state.tab==='infra')notifyGameTutorial('tab-infra');else if(state.tab==='city')notifyGameTutorial('tab-city')});
 $('#next-day').onclick=()=>{playSfx('coin');advance()};
 $('#save-btn').onclick=()=>{playSfx('click');saveGame()};
+$('#gallery-btn')?.addEventListener('click',()=>openSavedCitiesGallery());
+$('#quick-gallery')?.addEventListener('click',()=>openSavedCitiesGallery());
 $('#menu-btn').onclick=()=>{playSfx('modal');openModal('PAUSE // COMMAND MENU','<p>Save before returning to the title screen.</p>',[{label:'SAVE CITY',run:()=>{playSfx('click');saveGame();return false}},{label:'TITLE SCREEN',primary:true,run:()=>{saveGame();location.reload();return true}}])};
 $('#zoom-in').onclick=()=>{playSfx('click');if(camera&&controls){const offset=camera.position.clone().sub(controls.target).multiplyScalar(.88);camera.position.copy(controls.target).add(offset);controls.update()}};
 $('#zoom-out').onclick=()=>{playSfx('click');if(camera&&controls){const offset=camera.position.clone().sub(controls.target).multiplyScalar(1.12);camera.position.copy(controls.target).add(offset);controls.update()}};
@@ -4990,23 +5395,33 @@ $('#ai-report')?.addEventListener('click',()=>{playSfx('modal');const s=getStats
 $('#ai-more')?.addEventListener('click',()=>{if(trafficCrashes.length>0)showCrashModal(trafficCrashes[0]);else $('#ai-report')?.click()});
 $('#weather-label')?.addEventListener('click',cycleRainMode);
 
-function openIntelGrantMiniGame(rewardPerStage=500,missingNote=''){
+function openIntelGrantMiniGame(rewardPerStage=500,missingNote='',onCustomClaim=null,onCloseWithoutClaim=null){
  playSfx('modal');
+ state.isGrantModalOpen=true;
+ syncSimulationPauseState();
  launchIntelPowerUpRescue({
   rewardPerStage,
   missingNote,
   playSfx,
   onPauseChange:paused=>{
-   state.simulationPaused=Boolean(paused);
-   if(!paused)resumeSimulationAfterIntelPuzzle();
+   state.isGrantModalOpen=Boolean(paused);
+   syncSimulationPauseState();
   },
   onClaimFunds:amount=>{
+   state.isGrantModalOpen=false;
+   syncSimulationPauseState();
+   if(onCustomClaim){onCustomClaim(amount);return}
    state.money+=amount;
    updateUI();
    refreshCampaignGoals();
    checkWinLoss();
    playSfx('coin');
    toast(`⚡ Intel Grant claimed: +₹${amount.toLocaleString('en-IN')} credited to city treasury!`,4200);
+  },
+  onCloseWithoutClaim:()=>{
+   state.isGrantModalOpen=false;
+   syncSimulationPauseState();
+   onCloseWithoutClaim?.();
   }
  });
 }

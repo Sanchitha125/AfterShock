@@ -75,6 +75,7 @@ export function launchIntelPowerUpRescue({
   playSfx,
   onPauseChange,
   onClaimFunds,
+  onCloseWithoutClaim,
 }) {
   document.querySelectorAll('.rescue-backdrop').forEach((el) => el.remove());
 
@@ -605,6 +606,8 @@ export function launchIntelPowerUpRescue({
     onPauseChange?.(false);
     if (claimed && status === 'won') {
       onClaimFunds?.(grantAmount);
+    } else {
+      onCloseWithoutClaim?.();
     }
   };
 

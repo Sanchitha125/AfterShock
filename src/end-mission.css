@@ -1,0 +1,536 @@
+/* END-OF-MISSION VICTORY & DEFEAT CARDS */
+.mission-end-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1220;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: radial-gradient(circle at 50% 42%, rgba(8, 25, 45, 0.72), rgba(2, 9, 18, 0.88));
+  backdrop-filter: blur(7px);
+  animation: missionFadeIn 0.28s ease-out;
+}
+
+@keyframes missionFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes missionCardEnter {
+  0% { opacity: 0; transform: translateY(16px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes missionShimmerSweep {
+  0% { transform: translateX(-140%) skewX(-22deg); }
+  65%, 100% { transform: translateX(240%) skewX(-22deg); }
+}
+
+@keyframes missionBadgeGlow {
+  0%, 100% { box-shadow: 0 0 18px rgba(250, 204, 21, 0.35), 0 0 28px rgba(34, 211, 238, 0.28); }
+  50% { box-shadow: 0 0 28px rgba(250, 204, 21, 0.65), 0 0 42px rgba(34, 211, 238, 0.45); }
+}
+
+@keyframes missionMascotFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.mission-fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.mission-end-card {
+  position: relative;
+  z-index: 2;
+  width: min(670px, 95vw);
+  max-height: 94vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 28px 26px 20px;
+  margin-top: 12px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(14, 36, 59, 0.96) 0%, rgba(7, 21, 38, 0.98) 100%);
+  color: #edf8ff;
+  animation: missionCardEnter 0.34s cubic-bezier(0.16, 0.88, 0.32, 1);
+}
+
+.mission-end-card.victory {
+  border: 2px solid #22d3ee;
+  box-shadow:
+    0 28px 90px rgba(0, 0, 0, 0.85),
+    0 0 42px rgba(34, 211, 238, 0.28),
+    0 0 24px rgba(250, 204, 21, 0.22),
+    inset 0 0 32px rgba(34, 211, 238, 0.08);
+}
+
+.mission-end-card.defeat {
+  border: 2px solid #f97316;
+  box-shadow:
+    0 28px 90px rgba(0, 0, 0, 0.85),
+    0 0 40px rgba(249, 115, 22, 0.28),
+    0 0 24px rgba(34, 211, 238, 0.16),
+    inset 0 0 30px rgba(245, 158, 11, 0.08);
+}
+
+.mission-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  border-style: solid;
+}
+
+.mission-end-card.victory .mission-corner { border-color: #facc15; }
+.mission-end-card.defeat .mission-corner { border-color: #f59e0b; }
+.mission-corner.tl { top: 9px; left: 9px; border-width: 2.5px 0 0 2.5px; border-top-left-radius: 6px; }
+.mission-corner.tr { top: 9px; right: 9px; border-width: 2.5px 2.5px 0 0; border-top-right-radius: 6px; }
+.mission-corner.bl { bottom: 9px; left: 9px; border-width: 0 0 2.5px 2.5px; border-bottom-left-radius: 6px; }
+.mission-corner.br { bottom: 9px; right: 9px; border-width: 0 2.5px 2.5px 0; border-bottom-right-radius: 6px; }
+
+.mission-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 4;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(9, 26, 44, 0.86);
+  color: #a8daf5;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.mission-close:hover { border-color: #22d3ee; color: #fff; }
+
+.mission-header {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 6px 24px 8px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.mission-end-card.victory .mission-header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.18), rgba(34, 211, 238, 0.2), transparent);
+  pointer-events: none;
+  animation: missionShimmerSweep 3.8s ease-in-out infinite;
+}
+
+.mission-ribbon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 190px;
+  padding: 6px 26px;
+  border-radius: 10px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  font-size: clamp(22px, 2.8vw, 30px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.mission-end-card.victory .mission-ribbon {
+  background: linear-gradient(135deg, #0b3a5e 0%, #0d4b75 50%, #092c49 100%);
+  border: 2px solid #facc15;
+  color: #fef08a;
+  text-shadow: 0 2px 10px rgba(250, 204, 21, 0.5);
+  animation: missionBadgeGlow 2.4s ease-in-out infinite;
+}
+
+.mission-end-card.defeat .mission-ribbon {
+  background: linear-gradient(135deg, #4b1d12 0%, #6c2716 50%, #3b1710 100%);
+  border: 2px solid #f59e0b;
+  color: #ffedd5;
+  box-shadow: 0 0 22px rgba(249, 115, 22, 0.42);
+}
+
+.mission-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font: 700 10.5px/1.2 'DM Mono', monospace;
+  letter-spacing: 0.08em;
+}
+
+.mission-end-card.victory .mission-pill {
+  border: 1px solid rgba(34, 211, 238, 0.65);
+  background: rgba(8, 52, 74, 0.72);
+  color: #67e8f9;
+}
+
+.mission-end-card.defeat .mission-pill {
+  border: 1px solid rgba(245, 158, 11, 0.65);
+  background: rgba(70, 30, 14, 0.72);
+  color: #fdba74;
+}
+
+.mission-headline {
+  margin: 2px 0 0;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  font-size: clamp(27px, 3.6vw, 38px);
+  line-height: 1.02;
+  letter-spacing: 0.03em;
+}
+
+.mission-end-card.victory .mission-headline {
+  background: linear-gradient(180deg, #fffbe6 0%, #facc15 55%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 12px rgba(250, 204, 21, 0.3));
+}
+
+.mission-end-card.defeat .mission-headline {
+  color: #f8fafc;
+  text-shadow: 0 2px 14px rgba(249, 115, 22, 0.35);
+}
+
+.mission-subheadline {
+  margin: 0;
+  font-size: 13px;
+  color: #cbd5e1;
+  font-weight: 500;
+}
+
+/* Victory Rank Shield + Stars */
+.mission-rank-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.mission-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  border-radius: 10px;
+  border: 1.5px solid #facc15;
+  background: linear-gradient(135deg, rgba(16, 48, 78, 0.92), rgba(11, 31, 52, 0.95));
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.25);
+}
+
+.mission-rank-letter {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #fde047, #d97706);
+  color: #0b192c;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  font-size: 20px;
+}
+
+.mission-rank-label {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: #fef08a;
+}
+
+.mission-stars {
+  font-size: 20px;
+  letter-spacing: 6px;
+  color: #facc15;
+  text-shadow: 0 0 12px rgba(250, 204, 21, 0.7);
+}
+.mission-stars .dim { color: rgba(148, 163, 184, 0.35); text-shadow: none; }
+
+/* 3-Stat Performance Summary Strip */
+.mission-stats-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 10px/1 'DM Mono', monospace;
+  letter-spacing: 0.14em;
+  color: #93c5fd;
+  text-transform: uppercase;
+}
+.mission-stats-title::before,
+.mission-stats-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.45), transparent);
+}
+.mission-end-card.defeat .mission-stats-title {
+  color: #fdba74;
+}
+.mission-end-card.defeat .mission-stats-title::before,
+.mission-end-card.defeat .mission-stats-title::after {
+  background: linear-gradient(90deg, transparent, rgba(249, 115, 22, 0.45), transparent);
+}
+
+.mission-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mission-stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 11px 10px;
+  border-radius: 12px;
+  background: rgba(8, 25, 45, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  gap: 3px;
+}
+
+.mission-end-card.defeat .mission-stat-card {
+  background: rgba(24, 18, 22, 0.62);
+  border-color: rgba(249, 115, 22, 0.35);
+}
+
+.mission-stat-card small {
+  font: 700 9.5px/1.25 'DM Mono', monospace;
+  letter-spacing: 0.06em;
+  color: #94b8d0;
+}
+
+.mission-stat-card strong {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  font-size: 27px;
+  line-height: 1.05;
+}
+
+.mission-stat-card strong.good { color: #34d399; }
+.mission-stat-card strong.gold { color: #facc15; }
+.mission-stat-card strong.cyan { color: #38bdf8; }
+.mission-stat-card strong.warn { color: #fb923c; }
+.mission-stat-card strong.bad { color: #f87171; }
+
+.mission-stat-card span {
+  font: 600 9.5px/1.2 'DM Mono', monospace;
+  color: #7dd3fc;
+}
+.mission-end-card.defeat .mission-stat-card span {
+  color: #fed7aa;
+}
+
+/* Defeat Intel AI Recovery Insight Box */
+.mission-insight-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: linear-gradient(135deg, rgba(64, 34, 14, 0.56), rgba(14, 32, 52, 0.72));
+  box-shadow: inset 0 0 20px rgba(245, 158, 11, 0.08);
+}
+
+.mission-insight-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  font-size: 18px;
+}
+
+.mission-insight-body h4 {
+  margin: 0 0 3px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: #fde68a;
+}
+
+.mission-insight-body p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+/* Commander Cyborg Mascot + Speech Bubble */
+.mission-mascot-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 2px;
+}
+
+.mission-mascot-wrap {
+  position: relative;
+  flex: none;
+  animation: missionMascotFloat 3s ease-in-out infinite;
+}
+
+.mission-mascot-img {
+  width: 92px;
+  height: 92px;
+  border-radius: 16px;
+  object-fit: cover;
+  object-position: 33% 26%;
+  border: 2px solid #22d3ee;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65), 0 0 18px rgba(34, 211, 238, 0.35);
+}
+
+.mission-end-card.defeat .mission-mascot-img {
+  border-color: #f59e0b;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65), 0 0 18px rgba(245, 158, 11, 0.3);
+}
+
+.mission-mascot-badges {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #0a1f36;
+  border: 1px solid #38bdf8;
+  font: 700 8.5px/1 'DM Mono', monospace;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+
+.mission-speech {
+  flex: 1;
+  padding: 11px 15px;
+  border-radius: 13px;
+  background: rgba(10, 32, 56, 0.92);
+  border: 1.5px solid #22d3ee;
+  color: #e2f3ff;
+  font-size: 12.5px;
+  line-height: 1.48;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.mission-speech strong {
+  display: block;
+  margin-bottom: 3px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-size: 13.5px;
+  letter-spacing: 0.06em;
+  color: #38bdf8;
+}
+
+/* Action Buttons */
+.mission-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.mission-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.mission-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.mission-btn small {
+  font: 600 9.5px/1 'DM Mono', monospace;
+  letter-spacing: 0.06em;
+  opacity: 0.9;
+}
+
+.mission-btn.victory-primary {
+  border: 2px solid #facc15;
+  background: linear-gradient(135deg, #ca8a04, #eab308 55%, #22d3ee 135%);
+  color: #081829;
+  box-shadow: 0 0 24px rgba(250, 204, 21, 0.42);
+}
+
+.mission-btn.victory-secondary {
+  border: 1.5px solid #38bdf8;
+  background: linear-gradient(135deg, rgba(14, 58, 94, 0.92), rgba(9, 34, 58, 0.95));
+  color: #e0f2fe;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
+}
+
+.mission-btn.defeat-primary {
+  border: 2px solid #fbbf24;
+  background: linear-gradient(135deg, #c2410c, #f97316 55%, #f59e0b 100%);
+  color: #fff7ed;
+  box-shadow: 0 0 24px rgba(249, 115, 22, 0.42);
+}
+
+.mission-btn.defeat-secondary {
+  border: 1.5px solid #22d3ee;
+  background: linear-gradient(135deg, #0c4a6e, #0f766e);
+  color: #ecfeff;
+  box-shadow: 0 0 20px rgba(34, 211, 238, 0.28);
+}
+
+.mission-sandbox-link {
+  align-self: center;
+  background: none;
+  border: 0;
+  color: #7dd3fc;
+  font: 600 10.5px/1.2 'DM Mono', monospace;
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.mission-sandbox-link:hover { color: #fef08a; }
+
+@media (max-width: 640px) {
+  .mission-stats-grid,
+  .mission-actions {
+    grid-template-columns: 1fr;
+  }
+  .mission-mascot-row {
+    flex-direction: column;
+    text-align: center;
+  }
+}
